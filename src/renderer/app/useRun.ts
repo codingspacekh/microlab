@@ -5,6 +5,7 @@ import type { ProjectDoc } from '@lib/project';
 import { explain, type Explanation } from '@lib/errors';
 import type { PartView } from '../../sim/circuit';
 import type { RunResult, SimError } from '../../sim/run';
+import { writeRadio, type Air, type RadioSettings } from '../../sim/radio';
 import type { Tone } from '../../sim/worker-core';
 import { startRun as realStart, type RunEvents, type RunHandle } from '../sim-client';
 import { PACK } from './libpack';
@@ -24,7 +25,9 @@ export type ConsoleKind = 'out' | 'sys' | 'err' | 'me' | 'why';
 export interface ConsoleChunk { kind: ConsoleKind; text: string; why?: Explanation }
 /** The board's own outputs while running: pin levels, the micro:bit's display, its speaker's pitch (Hz; M6.2). */
 export interface BoardOutputs {
-  pins: Record<string, number>; display?: string; sound?: number; tone?: Tone; radio?: string[];
+  pins: Record<string, number>; display?: string; sound?: number; tone?: Tone; radio?: Air[];
+  /** The radio's settings as the program last set them (M14). */
+  radioSettings?: RadioSettings;
   /** What the micro:bit says now (1.0.2, speech): SAM's samples; `n` counts them, so the same words said twice are
    *  played twice. */
   speech?: { samples: Uint8Array; rate: number; volume: number; n: number } | null;
@@ -63,6 +66,8 @@ export function useRun(start: StartRun = realStart) {
   const again = useRef<(() => ProjectDoc) | null>(null);
   const typed = useRef('');
   const burnt = useRef<string[]>([]);
+  /** The radio messages written into this run's ring (M14): the card's and the other micro:bit's, one count. */
+  const radioSeq = useRef(0);
   burnt.current = state.burnt;
 
   const add = (chunk: ConsoleChunk) => setState((s) => ({ ...s, console: append(s.console, chunk) }));
@@ -80,6 +85,7 @@ export function useRun(start: StartRun = realStart) {
     // a burnt LED whose part is gone — deleted, or another project's — is forgotten
     const dead = burnt.current.filter((id) => doc.project.parts.some((p) => p.id === id.split(':')[0]));
     const t0 = Date.now();
+    radioSeq.current = 0;
     setState({ ...IDLE, status: 'running', startedAt: t0, console: [{ kind: 'sys', text: greeting }], burnt: dead, plot: emptyPlot() });
     const context = { files: doc.files, board: doc.project.board, libraries: LIBRARIES };
     const session: RunHandle = start({ doc, entry, ...(dead.length ? { burnt: dead } : {}) }, {
@@ -91,7 +97,7 @@ export function useRun(start: StartRun = realStart) {
       onParts: (states) => setState((s) => ({ ...s, parts: { ...s.parts, ...states } })),
       // the radio's messages sent (M7): the last six, as hex
       onBoard: (b) => setState((s) => ({ ...s, board: { pins: { ...s.board.pins, ...b.pins }, display: b.display ?? s.board.display, sound: b.sound ?? s.board.sound, tone: b.sound !== undefined ? b.tone : s.board.tone,
-        radio: b.radio ? [...(s.board.radio ?? []), ...b.radio].slice(-6) : s.board.radio, state: b.state ?? s.board.state } })),
+        radio: b.radio ? [...(s.board.radio ?? []), ...b.radio].slice(-6) : s.board.radio, radioSettings: b.radioSettings ?? s.board.radioSettings, state: b.state ?? s.board.state } })),
       onSpeech: (said) => {
         if (handle.current !== session) return;
         setState((s) => ({ ...s, board: { ...s.board, speech: said ? { ...said, n: (s.board.speech?.n ?? 0) + 1 } : null } }));
@@ -155,6 +161,14 @@ export function useRun(start: StartRun = realStart) {
   }, [stop, state]);
 
   const setInput = useCallback((name: string, value: number) => handle.current?.setInput(name, value), []);
+  /** A radio message for this micro:bit (M7, M14): from the card, or sent by the other micro:bit. Heard by the program
+   *  if its radio is on the message's channel and group. */
+  const hear = useCallback((m: Air) => {
+    const h = handle.current;
+    if (!h || atRepl.current) return;
+    writeRadio((n, v) => h.setInput(n, v), () => radioSeq.current, m);
+    radioSeq.current += 1;
+  }, []);
   /** What the student typed in the console (M9): a line (sent with its Enter), or Ctrl+C ('\x03'). */
   const type = useCallback((text: string) => {
     if (!handle.current) return;
@@ -192,7 +206,7 @@ export function useRun(start: StartRun = realStart) {
 
   useEffect(() => () => { if (atRepl.current) close(); else handle.current?.stop(); }, []);
 
-  return { state, run, stop, restart, setInput, type, endRepl, clear, clearFaults, clearPlot, replace, reset };
+  return { state, run, stop, restart, setInput, hear, type, endRepl, clear, clearFaults, clearPlot, replace, reset };
 }
 
 /** The run's faults in the order they were told, each with the end's numbers (its worst); any not told, after. */

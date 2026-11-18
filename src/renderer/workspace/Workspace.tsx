@@ -26,6 +26,7 @@ import { learnPageFor } from '@lib/learn';
 import { LEARN } from '../learn/content';
 import { CONSOLE_MAX, CONSOLE_MIN, useBoardConsole } from './useBoardConsole';
 import { useBoardPanel } from './useBoardPanel';
+import type { Air } from '../../sim/radio';
 import './workspace.css';
 
 /**
@@ -55,6 +56,8 @@ export interface WorkspaceProps {
   running: boolean;
   /** A part's live input while running: 'pressed:btn1' → 1 / 0. */
   onInput: (name: string, value: number) => void;
+  /** A radio message to the micro:bit (M7, M14): the card's "from another micro:bit". */
+  onRadio?: (m: Air) => void;
   onClearConsole: () => void;
   /** The real board's console (M10.4, screen 16), its tab chosen or not. */
   board?: BoardConsoleView;
@@ -100,7 +103,7 @@ const MOD_KEY = typeof navigator !== 'undefined' && /Mac/.test(navigator.platfor
 const IDLE_RUN: Pick<RunState, 'parts' | 'board'> = { parts: {}, board: { pins: {} } };
 
 export function Workspace({
-  api, width: fixed, doc, onChange, run, running, onInput, onClearConsole, board: realBoard, consoleTab, consoleSplit, onConsoleTab, banner, onType, onSoftReset,
+  api, width: fixed, doc, onChange, run, running, onInput, onRadio, onClearConsole, board: realBoard, consoleTab, consoleSplit, onConsoleTab, banner, onType, onSoftReset,
   onReplace, onClearFaults, onClearPlot, check, history = EMPTY_HISTORY, onHistory, onUndo, onRedo, file = 'main.py', onFile, runFile = file, onLearn,
 }: WorkspaceProps) {
   const { ref, width } = useWidth(fixed);
@@ -329,7 +332,7 @@ export function Workspace({
       </nav>
       <section className={partsOpen ? 'canvas with-drawer' : 'canvas'} aria-label="Circuit" style={{ '--drawer': `${partsPx}px` } as React.CSSProperties}>
         <Canvas project={project} onChange={(p) => setProject(p)} placing={placing} onPlacing={setPlacing} selection={selection} onSelect={setSelection}
-          running={running} outputs={running || run.ended ? run : IDLE_RUN} onInput={onInput}
+          running={running} outputs={running || run.ended ? run : IDLE_RUN} onInput={onInput} onRadio={onRadio}
           onUndo={onUndo} onRedo={onRedo} onOpenParts={() => setPartsOpen(true)} inset={partsOpen ? partsPx : 0} notice={notice}
           faults={cards} burnt={run.burnt} onReplace={onReplace} canUndo={history.past.length > 0} focus={focus} onLearn={onLearn} />
         {partsOpen && (

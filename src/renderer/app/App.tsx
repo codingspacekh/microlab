@@ -622,7 +622,7 @@ export function App({ api, width, startRun, audio }: AppProps) {
         onUndo={() => step(undo)} onRedo={() => step(redo)}
         file={open.file ?? 'main.py'} onFile={(p) => setOpen((cur) => (cur ? { ...cur, file: p } : cur))}
         runFile={running ? open.lastRun ?? target : target}
-        run={sim.state} running={running} onInput={sim.setInput} onClearConsole={sim.clear}
+        run={sim.state} running={running} onInput={sim.setInput} onRadio={sim.hear} onClearConsole={sim.clear}
         onType={sim.type} onSoftReset={() => sim.restart(() => latest.current!.doc)} onLearn={openLearn}
         onReplace={sim.replace} onClearFaults={sim.clearFaults} onClearPlot={sim.clearPlot}
         check={{ items: checkItems, open: !!checking && !running, enabled: checkOn, onEnabled: turnCheck,

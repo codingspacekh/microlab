@@ -6,6 +6,8 @@ How MicroLab is built, **in what order**, and **how each part is proven to work*
 - System design (processes, engine, board layer, file format): [`02-architecture.md`](02-architecture.md)
 - UI prototype: [`../design/screens/index.html`](../design/screens/index.html)
 
+*Revision 17 (2026-11-18): **M14 Two micro:bits by radio** (requirements Rev 19, F-126), the teacher's request: a micro:bit project can have a second micro:bit with its own program, the two talking by radio; design 38, 38b approved (*"okay approved"*); its questions unanswered — the defaults: micro:bit 2 alone (no wires or parts), two micro:bits at most, its file `microbit2.py`.*
+
 *Revision 16 (2026-11-10): **the classroom trial done** — *"i already tested it worked fine"* — with one request, built before v1.0.0 as slice **11.8 Run on** (requirements Rev 18, F-125; design 37–37c approved: *"all good"*); tried on a real board by the teacher: *"both worked perfectly"*.*
 
 *Revision 15 (2026-11-10): the teacher may set up Resend later — M13's step **2b** (the request form on codingspacekh.dev) is **optional**: without it *Send request* fails and MicroLab offers the request by hand (Copy, *Open in my email app*), which reaches codingspacekh@gmail.com all the same; the gate tests whichever route is live. The form can be added at any time after, with no MicroLab update (`requestUrl` is already in the build).*
@@ -650,6 +652,29 @@ connection problem says how to fix it.
 - The author key's backup made and kept offline (R17).
 - `dev` merged into `main`, tagged `v1.1.0`.
 
+### M14 — Two micro:bits by radio *(Rev 17, the teacher's request)*
+
+**Goal:** a micro:bit project can have a **second micro:bit** with **its own program**; Run starts both; what one sends by radio reaches the other when their channel and group are the same, as real micro:bits (F-126; screens 38, 38b).
+
+**Build order**
+0. **Design** — ✅ screens 38, 38b approved 2026-11-18. Defaults for the unanswered questions: micro:bit 2 is alone (no wires or parts), two micro:bits at most, its file `microbit2.py`.
+1. **The radio between two runs, headless**: every message sent carries the channel and group it went on; a micro:bit's settings told as they change; messages coming in through a ring of slots (4 messages of up to 64 bytes, each with its channel and group, or *any* for the card's own), heard only on the same channel and group, queued as `modradio.c` queues them; the card's message cut at a whole letter, never mid-letter (a long Khmer message broke `receive()` with a UnicodeError).
+2. **The project**: `microbits` (micro:bit 2's id and file) and its place in `view`; add (beside micro:bit 1, its file made from the starter), move, Delete (its file stays), change its file; one undo step each; older MicroLab versions open the file without it.
+3. **Two runs**: Run, Stop and Restart start and end both; each its own worker, console column, faults and end; the window carries each message from one to the other (`useRun` × 2 and the relay); an error ends only its own micro:bit.
+4. **The canvas, the parts panel, the inspector** (38b): micro:bit 2 drawn with its tag and its own display and speaker; *Another micro:bit* in the micro:bit group; its inspector (*Runs*, Delete).
+5. **The card and the radio on the canvas** (38): the card's micro:bit 1 / micro:bit 2 switch; its Radio list (who sent what, who heard it, or why not); the waves and the message on its way.
+6. **Send to board**: its menu sends `microbit2.py` to the real micro:bit as its `main.py`.
+
+**Tests first**
+- python: two programs' messages between runs (micro:bit 1's sends with their channel and group, given to micro:bit 2's run): heard on the same group, not on another; `send_bytes` and `receive_bytes` as they are; the queue of 3; a message while the radio is off is lost; the card's long Khmer message is whole letters.
+- unit: the project's `microbits` read, written and dropped by older files' readers; add / move / delete / its file; the relay's *heard* or *why not*.
+- component: Run with two micro:bits starts two runs and splits the console; Stop ends both; an error ends one; the card's switch reads and sets the right micro:bit.
+- E2E (hidden window): a project with two micro:bits — A pressed on micro:bit 1, micro:bit 2's console shows what came.
+
+**Exit gate**
+- The teacher: two students' programs (one sends, one receives), first in the simulator, then each sent to a real micro:bit, and the real ones talk the same way.
+- `dev` merged into `main`, tagged (the number asked first).
+
 ## 7. Requirement → milestone map
 
 | Requirement | Engine / headless | UI |
@@ -720,3 +745,4 @@ connection problem says how to fix it.
 | 1.0.1 The class's report after v1.0 | ✅ Merged, `v1.0.1` published 2026-11-16 ([the record](acceptance/1.0.1.md)) | | |
 | 1.0.2 The micro:bit's real voice | 🔨 Built on `dev` (2026-11-16): SAM ported from the firmware for `speech`. **Waiting for the teacher**: the golden recording of `08_speech.py` on a real micro:bit, and a listen ([the record](acceptance/1.0.2.md)) | | |
 | M13 Teacher mode & exams *(Rev 14)* | 📝 Planned — after `v1.0.0` (Q28); step 2b (Resend, the form) optional, whenever the teacher sets it up (Rev 15); the design (screens 35–36d) approved 2026-11-10 ([acceptance](acceptance/M13.md)) | | |
+| M14 Two micro:bits by radio *(Rev 17)* | 🔨 Building — the design (screens 38, 38b) approved 2026-11-18 ([acceptance](acceptance/M14.md)) | | |

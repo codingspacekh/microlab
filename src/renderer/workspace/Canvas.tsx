@@ -11,6 +11,7 @@ import type { BoardId } from '@lib/boards';
 import { legName, microbitAlone, toCircuit, type Project } from '@lib/project';
 import { boardName, boardPicture } from '../app/boards';
 import type { PartView } from '../../sim/circuit';
+import type { Air } from '../../sim/radio';
 import { GpsCard, PhoneCard, TerminalCard } from './serial-cards';
 import type { BoardOutputs } from '../app/useRun';
 import { Icon } from '../ui/Icon';
@@ -125,6 +126,8 @@ export interface CanvasProps {
   /** What the run shows: each part's state, the board's own outputs. */
   outputs?: { parts: Record<string, PartView>; board: BoardOutputs };
   onInput?: (name: string, value: number) => void;
+  /** A radio message to the micro:bit (M7, M14): the card's "from another micro:bit". */
+  onRadio?: (m: Air) => void;
   /** Open the parts panel (M6.8: the Start building card's Add parts). */
   onOpenParts?: () => void;
   /** Screen pixels at the left covered by the open parts panel (M6.8): the drawing is fitted beside it. */
@@ -162,7 +165,7 @@ const PALETTE = ['green', 'yellow', 'blue', 'orange', 'purple'];
 const NO_OUTPUTS = { parts: {}, board: { pins: {} } };
 
 export function Canvas({
-  project, onChange, placing, onPlacing, selection, onSelect, running = false, outputs = NO_OUTPUTS, onInput,
+  project, onChange, placing, onPlacing, selection, onSelect, running = false, outputs = NO_OUTPUTS, onInput, onRadio,
   onUndo, onRedo, onOpenParts, inset = 0, notice, faults = [], burnt = [], onReplace, canUndo = false, focus, onLearn,
 }: CanvasProps) {
   const svg = useRef<SVGSVGElement>(null);
@@ -1043,7 +1046,7 @@ export function Canvas({
         const tipLed = tipOf?.includes('#') ? Number(tipOf.split('#')[1]) : undefined;
         return (
           <>
-            {running && boardOpen && project.board === 'microbit-v2' && <MicrobitCard live={live} onClose={() => setBoardOpen(false)} style={{ right: 14, top: 14 }} radio={outputs.board.radio} />}
+            {running && boardOpen && project.board === 'microbit-v2' && <MicrobitCard live={live} onClose={() => setBoardOpen(false)} style={{ right: 14, top: 14 }} radio={outputs.board.radio} onRadio={onRadio} />}
             {/* M7 slice 5: a terminal for each USB-serial adapter, a phone for each Bluetooth module, a GPS's place */}
             {running && project.parts.some((p) => ['usb-serial', 'hc05', 'gps'].includes(p.type)) && (
               <div className="serial-cards">

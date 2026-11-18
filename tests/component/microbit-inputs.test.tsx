@@ -111,14 +111,13 @@ describe('M7 the micro:bit card\'s gestures and radio (the teacher\'s requests)'
     const s = await setup();
     const radio = within(screen.getByRole('group', { name: 'Radio' }));
     expect(radio.getByRole('list', { name: 'Radio messages sent' })).toHaveTextContent('nothing yet');
-    act(() => s.events().onBoard({ pins: {}, radio: ['01000168656c6c6f', '0541'] }));
+    act(() => s.events().onBoard({ pins: {}, radio: [{ hex: '01000168656c6c6f', channel: 7, group: 0 }, { hex: '0541', channel: 7, group: 0 }] }));
     expect(radio.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['"hello"', "b'\\x05A'"]);
     fireEvent.change(radio.getByRole('textbox', { name: 'A message from another micro:bit' }), { target: { value: 'hi' } });
     fireEvent.click(radio.getByRole('button', { name: 'Send' }));
-    expect(s.input()).toHaveBeenCalledWith('radio:0', 104);
-    expect(s.input()).toHaveBeenCalledWith('radio:1', 105);
-    expect(s.input()).toHaveBeenCalledWith('radio:len', 2);
-    expect(s.input()).toHaveBeenLastCalledWith('radio:seq', 1);
+    // as send() sends it — modradio.c's header, then the text — heard on any channel and group (M14's ring, slot 0)
+    expect(s.input().mock.calls.filter(([n]) => String(n).startsWith('radio:')).map(([n, v]) => `${n}=${v}`)).toEqual([
+      'radio:0:0=1', 'radio:0:1=0', 'radio:0:2=1', 'radio:0:3=104', 'radio:0:4=105', 'radio:0:len=5', 'radio:0:ch=-1', 'radio:0:grp=-1', 'radio:seq=1']);
   });
 });
 

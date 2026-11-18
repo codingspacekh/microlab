@@ -5,6 +5,7 @@ import type { PartView } from '../../sim/circuit';
 import { noteName } from '../audio';
 import { Icon, Segmented, Select, Slider, Switch } from '../ui';
 import { TextField } from '../ui/TextField';
+import { RADIO_ANY, textMessage, type Air } from '../../sim/radio';
 import { pixelsOf } from './displays';
 import { UsbPlug } from './drawings';
 
@@ -27,7 +28,7 @@ export const START: Record<string, number> = {
 };
 const KNOB_START = 0.5;
 /** A micro:bit's own inputs as the sim starts them (src/sim/run.ts): 25 °C, a light level of 128, silence. */
-const BOARD_START: Record<string, number> = { 'board:celsius': 25, 'board:light': 128, 'board:sound': 0, 'board:accelx': 0, 'board:accely': 0, 'board:accelz': NaN, 'board:shake': 0, 'radio:seq': 0 };
+const BOARD_START: Record<string, number> = { 'board:celsius': 25, 'board:light': 128, 'board:sound': 0, 'board:accelx': 0, 'board:accely': 0, 'board:accelz': NaN, 'board:shake': 0 };
 /** Pixels of drag from one end of a knob's turn to the other. */
 const KNOB_PX = 150;
 
@@ -358,7 +359,7 @@ export function radioText(hex: string): string {
   return `b'${bytes.map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : `\\x${b.toString(16).padStart(2, '0')}`)).join('')}'`;
 }
 
-export function MicrobitCard({ live, onClose, style, radio = [] }: { live: Live; onClose: () => void; style: CSSProperties; radio?: string[] }) {
+export function MicrobitCard({ live, onClose, style, radio = [], onRadio }: { live: Live; onClose: () => void; style: CSSProperties; radio?: Air[]; onRadio?: (m: Air) => void }) {
   const movable = useMovable(true);
   const [message, setMessage] = useState('');
   // the accelerometer's gesture from the dropdown (the teacher's request): a posture stays; a moment (freefall, 3g …)
@@ -481,14 +482,12 @@ export function MicrobitCard({ live, onClose, style, radio = [] }: { live: Live;
       <div className="mb-radio" role="group" aria-label="Radio">
         <div className="small"><Icon name="wire" size={12} /> <b>Radio</b> <span className="tiny muted">· sent by this micro:bit</span></div>
         <ul className="tiny mono sent" aria-label="Radio messages sent">
-          {radio.length ? radio.map((h, i) => <li key={i}>{radioText(h)}</li>) : <li className="muted">nothing yet</li>}
+          {radio.length ? radio.map((m, i) => <li key={i}>{radioText(m.hex)}</li>) : <li className="muted">nothing yet</li>}
         </ul>
         <form className="row" onSubmit={(e) => {
           e.preventDefault();
-          const bytes = [...new TextEncoder().encode(message)].slice(0, 29);
-          bytes.forEach((b, i) => live.set(`radio:${i}`, b));
-          live.set('radio:len', bytes.length);
-          live.set('radio:seq', live.value('radio:seq') + 1);
+          // as send() sends it, cut at a whole letter (M14: a long Khmer message cut mid-letter broke receive())
+          onRadio?.({ hex: textMessage(message), channel: RADIO_ANY, group: RADIO_ANY });
           setMessage('');
         }}>
           <TextField label="A message from another micro:bit" hideLabel value={message} onChange={setMessage} placeholder="From another micro:bit…" />

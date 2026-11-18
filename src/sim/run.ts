@@ -4,6 +4,7 @@ import { RealClock, type Clock } from './clock';
 import type { Control } from './control';
 import { PinBank, RP2040_RESET, type AnalogEntry, type InputChange, type Level, type PinMode, type PinState, type Pull, type PwmEntry, type TraceEntry } from './pins';
 import { Motion, type MotionChange } from './motion';
+import { RADIO_ANY, hears, readRadio, textMessage, type Air, type RadioSettings } from './radio';
 import { SamError, samSpeak, samTranslate } from './sam';
 import { soundSteps, type Wave } from './soundfx';
 import { TimerBank } from './timers';
@@ -40,8 +41,8 @@ export interface RunResult {
   analog: AnalogEntry[];
   /** Every change of the micro:bit's 5×5 display: [µs, 25 brightnesses 0–9, row by row] (M2.6). */
   display: [number, string][];
-  /** Every message the micro:bit's radio sent (M7): [µs, its bytes as hex]. */
-  radio: [number, string][];
+  /** Every message the micro:bit's radio sent (M7): [µs, its bytes as hex, the channel and group it went on (M14)]. */
+  radio: [number, string, number, number][];
   /** Every change of the micro:bit's speaker (music, pitch, audio): [µs, Hz], 0 for silence (M2.6c); with its volume
    *  (0–1) and waveform when not full and square (M7 slice 4: set_volume, a sound effect). */
   sound: SoundEntry[];
@@ -122,10 +123,14 @@ export interface RunOptions {
   onSpeech?: (said: { samples: Uint8Array; rate: number; volume: number } | null) => void;
   /** Seeds the sound effects' randomness (M7 slice 4: tests); otherwise each run differs, as on the real one. */
   seed?: number;
-  /** Each message the micro:bit's radio sends (M7): its bytes as hex. */
-  onRadio?: (hex: string) => void;
-  /** Messages another micro:bit sends to this one (M7, tests and examples): [µs, the text], on its group and channel. */
-  radioIn?: [number, string][];
+  /** Each message the micro:bit's radio sends (M7): its bytes as hex, and the channel and group it went on (M14: the
+   *  window gives it to the other micro:bit). */
+  onRadio?: (hex: string, channel: number, group: number) => void;
+  /** The radio's settings as they change (M14): on or off, its channel and group. */
+  onRadioSettings?: (r: RadioSettings) => void;
+  /** Messages another micro:bit sends to this one (M7, tests and examples): [µs, the text] on its channel and group, or
+   *  [µs, a message with its bytes, channel and group] (M14). */
+  radioIn?: [number, string | Air][];
   /** What is typed in the console over time (M9, tests): [µs, text]; '\n' ends a line, '\x03' is Ctrl+C. The app
    *  types through `control`. */
   stdin?: [number, string][];
@@ -182,7 +187,7 @@ export async function runProject(load: LoadMicroPython, options: RunOptions): Pr
   const sound: SoundEntry[] = [];
   const speech: [number, string, number, number][] = [];
   const bus: [number, string][] = [];
-  const radio: [number, string][] = [];
+  const radio: [number, string, number, number][] = [];
   const motion = new Motion((options.inputs ?? []).filter((c) => c.pin === 'ACCEL') as MotionChange[], now);
   mp.registerJsModule('_ream', bridge(mp, clock, pins, timers, events, {
     console, display, sound, speech, motion, bus, radio, stop, quiet, circuit, stdin,
@@ -269,7 +274,7 @@ function seeded(seed: number): (n: number) => number {
 interface MicrobitParts {
   console: Console;
   display: [number, string][];
-  radio: [number, string][];
+  radio: [number, string, number, number][];
   sound: SoundEntry[];
   speech: [number, string, number, number][];
   motion: Motion;
@@ -311,10 +316,11 @@ function bridge(mp: MicroPython, clock: Clock, pins: PinBank, timers: TimerBank,
   const random = seeded(options.seed ?? Date.now());
   const log = (entry: string) => { if (options.record !== false) bus.push([clock.nowUs(), entry]); };
   // the micro:bit's own inputs from the window (M6.6, screen 06): 'board:…' slots, NaN until the window sets them
+  const slotAt = new Map(options.control?.names.map((n, i) => [n, i]) ?? []);   // M14: the radio's ring reads hundreds
   const slot = (name: string): number => {
     const c = options.control;
-    const i = c ? c.names.indexOf(name) : -1;
-    return c && i >= 0 ? c.input(i) : NaN;
+    const i = slotAt.get(name);
+    return c && i !== undefined ? c.input(i) : NaN;
   };
   let tilt: [number, number, number] | undefined;
   let shakes = 0;
@@ -338,27 +344,29 @@ function bridge(mp: MicroPython, clock: Clock, pins: PinBank, timers: TimerBank,
   };
   const or = (v: number, otherwise: number) => (Number.isNaN(v) ? otherwise : v);
   // the radio: its settings, the messages waiting (a queue of `queue`, the newest dropped when full, as modradio.c),
-  // the script's messages still to come, and the window's last ('radio:seq' counts them; 'radio:len', 'radio:0' …)
+  // the script's messages still to come, and the window's (M14: a ring of them in the slots, src/sim/radio.ts)
   const air = { on: false, channel: 7, group: 0, queue: 3, length: 32, waiting: [] as { hex: string; at: number }[] };
   const script = [...(options.radioIn ?? [])].sort((a, b) => a[0] - b[0]);
   let heardSeq = 0;
-  const STRING = '010001';
-  const arrive = (bytes: number[], at: number) => {
-    if (!air.on || air.waiting.length >= air.queue) return;
-    air.waiting.push({ hex: STRING + bytes.slice(0, air.length - 3).map(hexByte).join(''), at });
+  let told = '';
+  const tell = () => {
+    const r: RadioSettings = { on: air.on, channel: air.channel, group: air.group };
+    const key = JSON.stringify(r);
+    if (key !== told) { told = key; options.onRadioSettings?.(r); }
+  };
+  const arrive = (m: Air, at: number) => {
+    if (air.waiting.length >= air.queue || !hears(air, m)) return;
+    air.waiting.push({ hex: m.hex.slice(0, 2 * air.length), at });
   };
   const hearRadio = () => {
     const t = clock.nowUs();
     while (script.length && script[0]![0] <= t) {
-      const [at, text] = script.shift()!;
-      arrive([...new TextEncoder().encode(text)], at);
+      const [at, m] = script.shift()!;
+      arrive(typeof m === 'string' ? { hex: textMessage(m, air.length - 3), channel: RADIO_ANY, group: RADIO_ANY } : m, at);
     }
-    const seq = slot('radio:seq');
-    if (!Number.isNaN(seq) && seq > heardSeq) {
-      heardSeq = seq;
-      const n = Math.max(0, Math.min(32, slot('radio:len') || 0));
-      arrive(Array.from({ length: n }, (_, i) => slot(`radio:${i}`) & 0xff), t);
-    }
+    const got = readRadio(slot, heardSeq);
+    heardSeq = got.seq;
+    for (const m of got.messages) arrive(m, t);
   };
   return {
     ticks_us: () => clock.ticksUs(),
@@ -474,12 +482,12 @@ function bridge(mp: MicroPython, clock: Clock, pins: PinBank, timers: TimerBank,
 
     // --- the micro:bit's radio (M7): what it sends goes to the window; what another micro:bit sends waits in its queue
     // what came before a change is heard under the settings it came under
-    radio_config: (channel: number, group: number, queue: number, length: number) => { hearRadio(); Object.assign(air, { channel, group, queue, length }); },
-    radio_on: (on: number) => { hearRadio(); air.on = !!on; if (!on) air.waiting = []; },
+    radio_config: (channel: number, group: number, queue: number, length: number) => { hearRadio(); Object.assign(air, { channel, group, queue, length }); tell(); },
+    radio_on: (on: number) => { hearRadio(); air.on = !!on; if (!on) air.waiting = []; tell(); },
     radio_send: (hex: string) => {
       log(`radio channel=${air.channel} group=${air.group} send ${spaced(hex)}`);
-      if (options.record !== false) radio.push([clock.nowUs(), hex]);
-      options.onRadio?.(hex);
+      if (options.record !== false) radio.push([clock.nowUs(), hex, air.channel, air.group]);
+      options.onRadio?.(hex, air.channel, air.group);
     },
     /** The oldest message waiting: 'hex rssi µs', or '' when none is. */
     radio_receive: (): string => {
