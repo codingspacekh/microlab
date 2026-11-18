@@ -326,3 +326,13 @@ button.pitem[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .side .cgrip:hover::after, .side .cgrip.dragging::after, .side .cgrip:focus-visible::after { background: var(--accent); opacity: 1; }
 /* the board's side folded away (the teacher, 2026-11-09): the code takes the whole width */
 .ws .side.whole { flex: 1 1 auto; }
+
+/* M14 (screens 38, 38b): micro:bit 1's and micro:bit 2's tags over them */
+.mbtag rect { fill: var(--panel); stroke: var(--line-strong); stroke-width: 1; }
+.mbtag.on rect { stroke: var(--mb2); stroke-width: 1.6; }
+.mbtag.n1 circle { fill: var(--mb1); }
+.mbtag.n2 circle { fill: var(--mb2); }
+.mbtag text { font-family: var(--font); pointer-events: none; }
+.mbtag .num { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; }
+.mbtag .nm { fill: var(--tx-1); font-size: 13px; font-weight: 600; }
+.mbtag .file { fill: var(--tx-2); font-size: 12px; font-family: var(--mono); }

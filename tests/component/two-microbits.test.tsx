@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { addMicrobit } from '@lib/editor';
 import { newProject, type ProjectDoc } from '@lib/project';
@@ -6,6 +6,9 @@ import type { StartRun } from '../../src/renderer/app/useRun';
 import { useRuns } from '../../src/renderer/app/useRuns';
 import type { RunEvents } from '../../src/renderer/sim-client';
 import type { RunResult } from '../../src/sim/run';
+import { App } from '../../src/renderer/app/App';
+import { fakeApi } from './fake-api';
+import { newProjectFromStart } from './new-project';
 
 /** M14.3 (F-126, screen 38): Run with two micro:bits — two runs, each its own file; Stop ends both; an error ends one;
  *  what one sends by radio the window gives the other, and the radio list says who heard it, or why not. */
@@ -105,5 +108,54 @@ describe('M14.3 two micro:bits run together', () => {
     act(() => hook.result.current.run({ ...doc, files: { 'main.py': doc.files['main.py']! } }, 'main.py', 'BBC micro:bit V2'));
     expect(runs).toHaveLength(1);
     expect(hook.result.current.second?.state.console.map((c) => c.text).join('')).toContain('micro:bit 2 runs microbit2.py, and the project has no file of that name');
+  });
+});
+
+/** M14.4 (screen 38b): Another micro:bit from the parts panel's micro:bit group; micro:bit 2 drawn with its tag; its
+ *  inspector (the file it runs, Delete); its file opened; one undo step. */
+describe('M14.4 another micro:bit on the canvas', () => {
+  async function app() {
+    render(<App api={fakeApi()} width={1440} />);
+    await newProjectFromStart('New micro:bit project');
+    fireEvent.click(screen.getByRole('button', { name: 'Parts' }));
+    const svg = () => screen.getByRole('application', { name: 'Circuit canvas' });
+    const another = () => within(screen.getByRole('group', { name: 'micro:bit' })).queryByRole('button', { name: /^Another micro:bit/ });
+    return { svg, another };
+  }
+
+  it('clicked in: micro:bit 2 drawn beside micro:bit 1, both tagged, its inspector shown, microbit2.py opened', async () => {
+    const s = await app();
+    fireEvent.click(s.another()!);
+    expect(within(s.svg()).getByRole('img', { name: 'micro:bit 2' })).toHaveClass('alone');
+    expect([...s.svg().querySelectorAll('.mbtag')].map((t) => t.textContent)).toEqual(['1micro:bit 1main.py', '2micro:bit 2microbit2.py']);
+    const inspector = screen.getByRole('complementary', { name: 'Inspector' });
+    expect(inspector).toHaveTextContent('micro:bit 2');
+    expect(within(inspector).getByRole('combobox', { name: 'The file micro:bit 2 runs' })).toHaveTextContent('microbit2.py');
+    expect(screen.getByRole('tab', { name: /microbit2\.py/ })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('textbox', { name: 'microbit2.py' })).toHaveTextContent('radio.receive()');
+    expect(s.another()).toBeNull();   // two at most
+  });
+
+  it('its file changed in the inspector; Delete takes micro:bit 2 away and leaves its file', async () => {
+    const s = await app();
+    fireEvent.click(s.another()!);
+    const inspector = () => screen.getByRole('complementary', { name: 'Inspector' });
+    fireEvent.click(within(inspector()).getByRole('combobox', { name: 'The file micro:bit 2 runs' }));
+    fireEvent.click(screen.getByRole('option', { name: 'main.py' }));
+    expect([...s.svg().querySelectorAll('.mbtag')].map((t) => t.textContent)).toEqual(['1micro:bit 1main.py', '2micro:bit 2main.py']);
+    fireEvent.click(within(inspector()).getByRole('button', { name: /Delete micro:bit 2/ }));
+    expect(within(s.svg()).queryByRole('img', { name: 'micro:bit 2' })).toBeNull();
+    expect(screen.getByRole('tab', { name: /microbit2\.py/ })).toBeInTheDocument();
+    expect(s.another()).not.toBeNull();
+  });
+
+  it('Undo takes it away, the Delete key too', async () => {
+    const s = await app();
+    fireEvent.click(s.another()!);
+    fireEvent.click(within(screen.getByRole('group', { name: 'Undo and redo' })).getByRole('button', { name: 'Undo' }));
+    expect(within(s.svg()).queryByRole('img', { name: 'micro:bit 2' })).toBeNull();
+    fireEvent.click(s.another()!);
+    fireEvent.keyDown(s.svg(), { key: 'Delete' });
+    expect(within(s.svg()).queryByRole('img', { name: 'micro:bit 2' })).toBeNull();
   });
 });

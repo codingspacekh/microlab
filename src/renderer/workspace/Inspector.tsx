@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { boardData, deleteMany, deleteWire, duplicate, joinsOf, partKind, rotateBoard, rotateParts, setBreadboardSize, setNeoPixel, setPartProp, setUsb, setWireColour, straighten, takeOutOfGpioBoard } from '@lib/editor';
+import { boardData, deleteMany, microbitsOf, removeMicrobit, setMicrobitFile, deleteWire, duplicate, joinsOf, partKind, rotateBoard, rotateParts, setBreadboardSize, setNeoPixel, setPartProp, setUsb, setWireColour, straighten, takeOutOfGpioBoard } from '@lib/editor';
 import type { BoardId } from '@lib/boards';
 import type { BreadboardSize } from '@lib/circuit';
 import { NEOPIXEL, neopixelShape, type NeoPixelShape } from '@lib/circuit/neopixel';
 import { onGpioBoard, type Project, type ProjectDoc } from '@lib/project';
 import { boardName, boardPicture } from '../app/boards';
 import { formatValue } from '@lib/units';
-import { Chips, Icon, Segmented, Stepper, Swatches } from '../ui';
+import { Chips, Icon, Segmented, Select, Stepper, Swatches } from '../ui';
 import { GPIO_BOARD_TYPE, MESSAGES, wireColour, type Selection } from './Canvas';
 import { learnPageFor } from '@lib/learn';
 import { LEARN } from '../learn/content';
@@ -380,6 +380,30 @@ export function Inspector({ project, selection, onChange, onClose, onSelect, doc
           </span>
         </Row>
         <p className="tiny muted led-tip">Drag a bend to move it, double-click it to take it away; drag a dot in the middle of a stretch to add one.</p>
+      </>
+    );
+  } else if (selection.kind === 'microbit') {
+    // M14 (screen 38b): micro:bit 2 — the file it runs, and Delete (its file stays in the project)
+    const m = microbitsOf(project).find((x) => x.id === selection.id);
+    if (!m) return null;
+    const py = Object.keys(doc?.files ?? {}).filter((f) => f.endsWith('.py') && !f.startsWith('lib/')).sort();
+    const files = py.includes(m.file) ? py : [m.file, ...py];
+    icon = <img src={boardPicture({ board: 'microbit-v2', gpioBoard: false })} alt="" draggable={false} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />;
+    title = 'micro:bit 2';
+    rows = (
+      <>
+        <p className="tiny muted board-sub">A second micro:bit · its own program</p>
+        <Row name="Runs" stack>
+          <Select<string> label="The file micro:bit 2 runs" hideLabel value={m.file} options={files.map((f) => ({ value: f, label: f }))}
+            onChange={(f) => onChange(setMicrobitFile(project, m.id, f))} />
+        </Row>
+        <p className="tiny muted led-tip">Run starts micro:bit 1 with main.py and micro:bit 2 with this file. They talk by radio when their programs use the same channel and group.</p>
+        <div className="actions">
+          <button type="button" className="btn sm danger" onClick={() => { onChange(removeMicrobit(project, m.id)); onClose(); }}>
+            <Icon name="trash" size={14} /> Delete micro:bit 2
+          </button>
+          <span className="tiny muted">its file stays</span>
+        </div>
       </>
     );
   } else if (selection.kind === 'board' && !onGpioBoard(project)) {
