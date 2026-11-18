@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>38c Nobody to hear it</title>
+{{include:head}}
+<style>
+.inputs .slider { grid-template-columns: 58px 1fr 40px; }
+.n1, .n2 { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; flex: none; }
+.n1 { background: #2563d9; } .n2 { background: #c2410c; }
+.rlog { list-style: none; margin: 6px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.rlog li { display: flex; align-items: center; gap: 6px; font-size: 11.5px; flex-wrap: wrap; }
+.rlog .m { font-family: var(--mono); }
+.rlog a { color: var(--accent-ink); font-weight: 600; text-decoration: underline; }
+</style>
+</head>
+<body>
+<!--@PROJECT: Communication-->
+<!--@PROJECT_SUB: BBC micro:bit V2 · saved just now-->
+<!--@BOARD: BBC micro:bit V2-->
+<!--@BOARD_PIC: {{part:microbit:bp}}-->
+<!--@RUNBOX: <div class="runbox"><span class="timer"><span class="dot"></span>Running 00:06</span><button class="btn stop">{{i:stop:s14}} Stop</button><button class="btn icon" title="Restart">{{i:restart}}</button></div>-->
+<!--@FILES: <a class="on">{{i:file:s14}} main.py</a><a>{{i:file:s14}} microbit2.py</a>-->
+<!--@EDITOR: {{code:radio1:cur=9}}-->
+<!--@COUNTS: BBC micro:bit V2 · 0 parts · 0 wires-->
+<!--@CTABS: <a class="on">{{i:term:s14}} Console</a><a>{{i:plot:s14}} Plotter</a><a>{{i:warn:s14}} Problems</a>-->
+<!--@CONSOLE: <div class="cbody"><span class="sys">MicroPython v2.1.2 on micro:bit V2 (simulated) — running main.py</span>
+sent hello
+</div><div class="prompt"><b style="color:var(--run)">{{i:play:s12}}</b><span>Running main.py</span></div>-->
+<!--@STATUS: <span class="st" style="color:var(--run)"><span class="dot" style="background:var(--run)"></span>Running at real speed</span><span class="row" style="gap:5px">{{i:mic:s12}} Sound on (from the laptop)</span>-->
+<p class="frame-label"><b>38c · Nobody to hear it</b> (2026-11-18, after the teacher made <code>microbit2.py</code> and pressed Run: only one micro:bit ran, and nothing said why) — in a micro:bit project <b>without micro:bit 2</b>, when one of its programs uses <code>radio</code>, the canvas keeps <b>micro:bit 2's place</b> beside micro:bit 1: a dashed outline with <b>+ Add micro:bit 2</b>, the same as the parts panel's <i>Another micro:bit</i> (one undo step). It says which file micro:bit 2 will run: <code>microbit2.py</code> when the project has it — kept as it is, never replaced — else the listening starter, made then. It shows whether or not the program runs; while it runs, a message sent is drawn leaving micro:bit 1 with <b>nobody heard it</b>, and the card's Radio list says so, with the same link. Not shown for a Pico W or ESP32, or when no program uses radio. Deleting micro:bit 2 brings its place back</p>
+<div class="frame">
+  {{include:topbar}}
+  <div class="ws">
+    {{include:parts-panel}}
+    <div class="canvas">
+      <div class="stage">{{scene:twombits:ghost}}
+      <div class="float inputs" style="right:14px;top:14px;width:250px">
+        <div class="ih">{{i:cpu:s14}} micro:bit inputs</div>
+        <div class="row" style="gap:5px;flex-wrap:wrap">
+          <span class="btn sm" style="background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)">A</span><span class="btn sm">B</span><span class="btn sm">A+B</span><span class="btn sm">{{i:touch:s12}} Logo</span>
+        </div>
+        <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px">
+          <div class="small">{{i:wire:s12}} <b>Radio</b> <span class="tiny muted">· sent by this micro:bit</span></div>
+          <ul class="rlog">
+            <li><span class="m">"hello"</span><span class="tiny muted">group 1 → nobody: there's no micro:bit 2.</span><a class="tiny">Add micro:bit 2</a></li>
+          </ul>
+          <div class="row" style="gap:6px"><span class="field" style="height:28px;flex:1"><span class="ph">A message from another micro:bit…</span></span><span class="btn sm" style="opacity:.55">Send</span></div>
+        </div>
+        <div class="slider"><span>{{i:sun:s12}} Light</span><span class="track"><i style="width:50%"></i><b style="left:50%"></b></span><span class="v">128</span></div>
+        <div class="slider"><span>{{i:therm:s12}} Temp</span><span class="track"><i style="width:48%"></i><b style="left:48%"></b></span><span class="v">25 °C</span></div>
+      </div>
+      </div>
+      {{include:ctools}}
+    </div>
+    {{include:side}}
+  </div>
+  {{include:statusbar}}
+</div>
+</body></html>
