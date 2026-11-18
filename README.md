@@ -11,6 +11,8 @@ for students, by CodingSpaceKH.
 - **Program** — the real MicroPython (1.29, its own WebAssembly build) runs your code; the parts answer as the
   circuit says: an LED's current, a sensor's reading, a pin damaged by a short. Errors are explained in plain words,
   with *Go to line*. A console and a REPL, a plotter, 56 examples.
+- **Two micro:bits** — a second micro:bit with its own program; Run starts both, and what one sends by radio
+  the other hears on the same channel and group, drawn on its way.
 - **On the real board** — plugged in, MicroLab names it within 2 s, with no port to choose: **Send to board**,
   its console, its files, installing MicroPython on it.
 - **Python 3** — projects are folders; real Python 3.13 runs them, with `input()`, turtle and tkinter, help while

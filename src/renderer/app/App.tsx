@@ -519,7 +519,8 @@ export function App({ api, width, startRun, audio }: AppProps) {
   }, [sent]);
   const bc = useBoardConsole(api, boards);
   const nameOf = (id: string) => { const b = boards.boards.find((x) => x.id === id); return b ? boardShort(b, boards) : 'board'; };
-  const send = async (id: string, req: SendRequest) => {
+  /** `from`: the file sent as main.py (M14: micro:bit 2's program, to the other real micro:bit). */
+  const send = async (id: string, req: SendRequest, from?: string) => {
     if (!open) return;
     setNotice(null);
     setSent(null);
@@ -527,7 +528,8 @@ export function App({ api, width, startRun, audio }: AppProps) {
     // the real board runs it now: the simulator stops (screen 16)
     if (req.run && running) sim.stop();
     try {
-      const r = await api.boards.send(id, open.doc.files, req);
+      const files = from && from in open.doc.files ? { ...open.doc.files, 'main.py': open.doc.files[from]! } : open.doc.files;
+      const r = await api.boards.send(id, files, req);
       if (r.ok) {
         const lines = sendMessage(r, req);
         setSent(lines);
@@ -594,7 +596,8 @@ export function App({ api, width, startRun, audio }: AppProps) {
         onChoose={(id) => { setChosen(id); void api.settings.set('board.chosen', id); }} onCheck={(id) => void api.boards.check(id)}
         onHelp={() => setHelping(true)} onInstall={setInstalling} />
       <SendToBoard detection={boards} project={open.doc.project.board as BoardId} chosen={chosen} files={open.doc.files}
-        entry={target} busy={sending} onSend={(id, req) => void send(id, req)}
+        entry={target} busy={sending} onSend={(id, req, from) => void send(id, req, from)}
+        {...(open.doc.project.microbits?.[0] ? { second: open.doc.project.microbits[0].file } : {})}
         onRunFile={(id) => void runOnBoard(id)} onOpenConsole={(id) => void openConsole(id)}
         onBoardFiles={(id) => { if (running) sim.stop(); setFilesOf({ id, name: nameOf(id) }); }}
         onHelp={() => setHelping(true)} />
