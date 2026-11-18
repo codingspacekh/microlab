@@ -3,7 +3,7 @@ import type { BoardId } from '@lib/boards';
 import { faultCards, type FaultCard } from '@lib/circuit';
 import { printNames } from '@lib/plot';
 import type { CheckItem } from '@lib/project';
-import { boardData, completeAt, EMPTY_HISTORY, PART_KINDS, record, type History } from '@lib/editor';
+import { boardData, completeAt, EMPTY_HISTORY, microbitsOf, PART_KINDS, record, type History } from '@lib/editor';
 import { microbitAlone, onGpioBoard, spaceNote, type ProjectDoc } from '@lib/project';
 import { Console, type BoardConsoleView, type ConsoleTab } from '../console/Console';
 import { CodeEditor } from '../editor/CodeEditor';
@@ -27,6 +27,8 @@ import { LEARN } from '../learn/content';
 import { CONSOLE_MAX, CONSOLE_MIN, useBoardConsole } from './useBoardConsole';
 import { useBoardPanel } from './useBoardPanel';
 import type { Air } from '../../sim/radio';
+import { entryOf } from '../app/useRun';
+import type { RadioNote, SecondRun } from '../app/useRuns';
 import './workspace.css';
 
 /**
@@ -58,6 +60,10 @@ export interface WorkspaceProps {
   onInput: (name: string, value: number) => void;
   /** A radio message to the micro:bit (M7, M14): the card's "from another micro:bit". */
   onRadio?: (m: Air) => void;
+  /** micro:bit 2 (M14, F-126): its run, when the project has one; whether micro:bit 1's own run goes on; the radio list. */
+  second?: SecondRun;
+  firstRunning?: boolean;
+  radioNotes?: RadioNote[];
   onClearConsole: () => void;
   /** The real board's console (M10.4, screen 16), its tab chosen or not. */
   board?: BoardConsoleView;
@@ -103,7 +109,7 @@ const MOD_KEY = typeof navigator !== 'undefined' && /Mac/.test(navigator.platfor
 const IDLE_RUN: Pick<RunState, 'parts' | 'board'> = { parts: {}, board: { pins: {} } };
 
 export function Workspace({
-  api, width: fixed, doc, onChange, run, running, onInput, onRadio, onClearConsole, board: realBoard, consoleTab, consoleSplit, onConsoleTab, banner, onType, onSoftReset,
+  api, width: fixed, doc, onChange, run, running, onInput, onRadio, second, firstRunning = running, onClearConsole, board: realBoard, consoleTab, consoleSplit, onConsoleTab, banner, onType, onSoftReset,
   onReplace, onClearFaults, onClearPlot, check, history = EMPTY_HISTORY, onHistory, onUndo, onRedo, file = 'main.py', onFile, runFile = file, onLearn,
 }: WorkspaceProps) {
   const { ref, width } = useWidth(fixed);
@@ -247,6 +253,7 @@ export function Workspace({
   }, [running]);
 
   const project = doc.project;
+  const secondFile = microbitsOf(project)[0]?.file ?? 'microbit2.py';
   // M9 slice 2 (screens 04, 25c): the run's faults as cards — on the canvas, in Problems, in the status bar
   const cards = useMemo<FaultCard[]>(() => {
     let board;
@@ -501,7 +508,8 @@ export function Workspace({
         )}
         {con.shown && (
         <div className="sideconsole" style={{ flexBasis: `${Math.round(con.size * 100)}%` }}>
-        <Console chunks={run.console} running={running} entry={runFile} onClear={onClearConsole} board={realBoard} split={consoleSplit}
+        <Console chunks={run.console} running={second ? firstRunning : running} entry={second && run.console.length ? entryOf(run) : runFile} onClear={onClearConsole} board={realBoard} split={consoleSplit}
+          {...(second ? { partner: { chunks: second.state.console, entry: second.state.console.length ? entryOf(second.state) : secondFile, running: second.state.status !== 'idle', repl: !!second.state.repl, onType: (t: string) => second.type(t), onClear: second.clear } } : {})}
           tab={sideTab ?? consoleTab} onTab={(t: ConsoleTab) => { setSideTab(t === 'plot' || t === 'problems' ? t : null); if (t === 'sim' || t === 'board') onConsoleTab?.(t); }}
           {...(run.plot ? { plot: { data: run.plot, names: plotNames, ...(run.startedAt ? { startedAt: run.startedAt } : {}), onClear: () => onClearPlot?.() } } : {})}
           problems={{ cards: problemItems, onShow: show, ...(onReplace ? { onReplace } : {}), onClear: () => onClearFaults?.() }}

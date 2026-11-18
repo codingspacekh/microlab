@@ -71,3 +71,15 @@ function defaultPlace(scene: Scene): Point {
   const one = boardBox(scene);
   return snapToGrid({ x: one.x + one.w + BESIDE, y: one.y });
 }
+
+/** What each micro:bit runs when Run is pressed with `entry` open (M14, screen 38): micro:bit 1 the open file — but
+ *  main.py when micro:bit 2's file is the one open — and micro:bit 2 its own file, with micro:bit 2 alone as its
+ *  circuit. `second` is missing without micro:bit 2; `missing` names its file when the project hasn't got it. */
+export function runsOf(doc: ProjectDoc, entry: string): { first: string; second?: { doc: ProjectDoc; entry: string }; missing?: string } {
+  const two = microbitsOf(doc.project)[0];
+  if (!two || doc.project.board !== 'microbit-v2') return { first: entry };
+  const first = entry === two.file ? 'main.py' : entry;
+  if (!(two.file in doc.files)) return { first, missing: two.file };
+  const alone: Project = { format: 1, title: doc.project.title ?? 'micro:bit 2', board: 'microbit-v2', gpioBoard: false, breadboards: [], parts: [], wires: [] };
+  return { first, second: { doc: { project: alone, files: doc.files }, entry: two.file } };
+}

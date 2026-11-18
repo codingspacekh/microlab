@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addMicrobit, boardBox, microbitBox, microbitsOf, moveMicrobit, removeMicrobit, sceneOf, setMicrobitFile, MICROBIT_ALONE_ART } from '@lib/editor';
+import { addMicrobit, runsOf, boardBox, microbitBox, microbitsOf, moveMicrobit, removeMicrobit, sceneOf, setMicrobitFile, MICROBIT_ALONE_ART } from '@lib/editor';
 import { fitBox } from '../../../src/lib/editor/viewport';
 import { MICROBIT2_FILE, MICROBIT2_STARTER, newProject, parseProject, readMlab, writeMlab } from '@lib/project';
 
@@ -59,5 +59,18 @@ describe('M14.2 the second micro:bit in the project', () => {
     expect(back.project.microbits).toEqual([{ id: 'mb2', file: 'microbit2.py' }]);
     expect(back.project.view?.microbits?.mb2).toEqual(two.project.view?.microbits?.mb2);
     expect(parseProject({ format: 1, board: 'microbit-v2', breadboards: [], parts: [], wires: [] }).microbits).toBeUndefined();
+  });
+
+  it("what each runs: micro:bit 1 the open file, or main.py when micro:bit 2's file is open; micro:bit 2 its own file, alone", () => {
+    const two = addMicrobit(newProject('microbit-v2'));
+    expect(runsOf(two, 'main.py')).toMatchObject({ first: 'main.py', second: { entry: 'microbit2.py' } });
+    expect(runsOf(two, 'microbit2.py').first).toBe('main.py');
+    expect(runsOf({ ...two, files: { ...two.files, 'game.py': '' } }, 'game.py').first).toBe('game.py');
+    const alone = runsOf(two, 'main.py').second!.doc.project;
+    expect(alone).toMatchObject({ board: 'microbit-v2', gpioBoard: false, parts: [], wires: [], breadboards: [] });
+    expect(alone.microbits).toBeUndefined();
+    expect(runsOf(newProject('microbit-v2'), 'main.py')).toEqual({ first: 'main.py' });
+    const lost = { ...two, files: { 'main.py': two.files['main.py']! } };
+    expect(runsOf(lost, 'main.py')).toEqual({ first: 'main.py', missing: 'microbit2.py' });
   });
 });

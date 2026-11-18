@@ -31,7 +31,8 @@ import { boardShort, useBoardConsole } from '../board/useBoardConsole';
 import type { BoardId } from '@lib/boards';
 import type { ConsoleAction, SendRequest } from '@lib/repl';
 import { RUN_ON_KEY, boardCopy, kindOf, runOnOf, runPlace, runWhere, type Detection, type FoundBoard, type RunOn } from '@lib/usb';
-import { useRun, type RunState, type StartRun } from './useRun';
+import { IDLE as IDLE_STATE, type RunState, type StartRun } from './useRun';
+import { useRuns } from './useRuns';
 import { useSound } from './useSound';
 import { neopixelCount } from '@lib/circuit/neopixel';
 import type { PartView } from '../../sim/circuit';
@@ -96,8 +97,10 @@ export function App({ api, width, startRun, audio }: AppProps) {
   const [open, setOpen] = useState<OpenProject | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const controls = useHash() === '#controls';
-  const sim = useRun(startRun);
+  // M14 (F-126): the project's board — and micro:bit 2, when the project has one — each with its own sound
+  const sim = useRuns(startRun);
   const sound = useSound(api, sim.state, audio);
+  useSound(api, sim.second?.state ?? IDLE_STATE, audio);
   // real boards on USB (F-55): what the main process sees, the one chosen last
   const [boards, setBoards] = useState<Detection>({ boards: [], drives: [] });
   const [chosen, setChosen] = useState<string | undefined>();
@@ -623,6 +626,7 @@ export function App({ api, width, startRun, audio }: AppProps) {
         file={open.file ?? 'main.py'} onFile={(p) => setOpen((cur) => (cur ? { ...cur, file: p } : cur))}
         runFile={running ? open.lastRun ?? target : target}
         run={sim.state} running={running} onInput={sim.setInput} onRadio={sim.hear} onClearConsole={sim.clear}
+        second={sim.second} firstRunning={sim.first.status !== 'idle'} radioNotes={sim.radio}
         onType={sim.type} onSoftReset={() => sim.restart(() => latest.current!.doc)} onLearn={openLearn}
         onReplace={sim.replace} onClearFaults={sim.clearFaults} onClearPlot={sim.clearPlot}
         check={{ items: checkItems, open: !!checking && !running, enabled: checkOn, onEnabled: turnCheck,
