@@ -336,3 +336,19 @@ button.pitem[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .mbtag .num { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; }
 .mbtag .nm { fill: var(--tx-1); font-size: 13px; font-weight: 600; }
 .mbtag .file { fill: var(--tx-2); font-size: 12px; font-family: var(--mono); }
+
+/* M14 (screen 38): the micro:bit card's switch between the two, and the radio list of both */
+.mb-which { margin-bottom: 8px; }
+.rlog { list-style: none; margin: 6px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.rlog li { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; line-height: 1.35; }
+.rlog .m { color: var(--tx-1); }
+/* M14 (screen 38): a radio message on its way between the two micro:bits — it fades as it goes */
+.radio-flight { animation: radio-fade 1.6s ease-out forwards; }
+.radio-flight .wave { fill: none; stroke-width: 3; stroke-linecap: round; }
+.radio-flight .wave.in { stroke-dasharray: 5 4; }
+.radio-flight .bubble { fill: var(--panel); stroke-width: 1.6; }
+.radio-flight text { font-family: var(--font); text-anchor: middle; }
+.radio-flight .msg { font-family: var(--mono); font-size: 15px; font-weight: 700; fill: var(--tx-1); }
+.radio-flight .grp { font-size: 11px; fill: var(--tx-2); }
+@keyframes radio-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .radio-flight { animation: none; } }

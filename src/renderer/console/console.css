@@ -91,7 +91,3 @@
 .cpane .prompt { min-width: 0; }
 .cpane .prompt > span:not(.spacer) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-/* M14 (screen 38): micro:bit 1 and micro:bit 2, side by side — each pane's number in its micro:bit's colour */
-.mbn { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; flex: none; }
-.mbn.one { background: var(--mb1); }
-.mbn.two { background: var(--mb2); }

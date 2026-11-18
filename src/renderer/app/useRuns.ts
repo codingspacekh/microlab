@@ -57,7 +57,7 @@ export function useRuns(start: StartRun = realStart) {
     has2.current = !!plan.second || !!plan.missing;
     setNotes([]);
     one.run(doc, plan.first, boardName);
-    if (plan.second) two.run(plan.second.doc, plan.second.entry, 'micro:bit 2');
+    if (plan.second) two.run(plan.second.doc, plan.second.entry, boardName);
     else {
       two.reset();
       if (plan.missing) two.say(`micro:bit 2 runs ${plan.missing}, and the project has no file of that name: choose its file in micro:bit 2's inspector.\n`);

@@ -28,21 +28,33 @@ describe('M6.6 the micro:bit inputs card (screen 06)', () => {
     expect(screen.queryByRole('group', { name: 'micro:bit inputs' })).toBeNull();
   });
 
-  it('A, B and the logo are held to press; A+B presses both', async () => {
+  it('A, B and the logo are held to press; A+B presses both; a quick click is held as long as a finger presses (M14)', async () => {
     const s = await setup();
-    const card = screen.getByRole('group', { name: 'micro:bit inputs' });
-    fireEvent.mouseDown(within(card).getByRole('button', { name: 'A' }));
-    expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 1);
-    fireEvent.mouseUp(window);
-    expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 0);
-    fireEvent.mouseDown(within(card).getByRole('button', { name: 'A+B' }));
-    expect(s.input()).toHaveBeenCalledWith('pressed:board.A', 1);
-    expect(s.input()).toHaveBeenLastCalledWith('pressed:board.B', 1);
-    fireEvent.mouseUp(window);
-    fireEvent.mouseDown(within(card).getByRole('button', { name: 'Logo' }));
-    expect(s.input()).toHaveBeenLastCalledWith('touch:LOGO', 1);
-    fireEvent.mouseUp(window);
-    expect(s.input()).toHaveBeenLastCalledWith('touch:LOGO', 0);
+    vi.useFakeTimers();
+    try {
+      const card = screen.getByRole('group', { name: 'micro:bit inputs' });
+      fireEvent.mouseDown(within(card).getByRole('button', { name: 'A' }));
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 1);
+      fireEvent.mouseUp(window);
+      // let go at once: still pressed until 200 ms have passed, so the program sees it
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 1);
+      act(() => { vi.advanceTimersByTime(200); });
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 0);
+      fireEvent.mouseDown(within(card).getByRole('button', { name: 'A+B' }));
+      expect(s.input()).toHaveBeenCalledWith('pressed:board.A', 1);
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.B', 1);
+      act(() => { vi.advanceTimersByTime(300); });
+      fireEvent.mouseUp(window);
+      // held longer than that: let go at once
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.B', 0);
+      fireEvent.mouseDown(within(card).getByRole('button', { name: 'Logo' }));
+      expect(s.input()).toHaveBeenLastCalledWith('touch:LOGO', 1);
+      fireEvent.mouseUp(window);
+      act(() => { vi.advanceTimersByTime(200); });
+      expect(s.input()).toHaveBeenLastCalledWith('touch:LOGO', 0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('the tilt pad: the dot dragged to the right edge is x 1024; arrows tilt it; Shake shakes it', async () => {

@@ -299,3 +299,8 @@ h3 { font-size: 13px; font-weight: 650; }
 .uwin p { margin: 0; }
 .uwin .box { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
 .uwin .box ul { margin: 6px 0 0 18px; padding: 0; color: var(--tx-2); font-size: 12.5px; line-height: 1.6; }
+
+/* M14 (screen 38): micro:bit 1's and micro:bit 2's number in its colour — console panes, the radio list */
+.mbn { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; flex: none; }
+.mbn.one { background: var(--mb1); }
+.mbn.two { background: var(--mb2); }

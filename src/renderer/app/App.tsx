@@ -1006,7 +1006,8 @@ function StatusBar({ api, project, run, board, sound, check }: { api: MicrolabAp
       <span className="r">
         {!!check?.count && <span className="st warn"><Icon name="warn" size={12} /> Wiring check: {check.count} to look at</span>}
         {summary && <span className={hurt ? 'st bad faults' : 'st warn faults'}><Icon name={hurt ? 'alert' : 'warn'} size={12} /> {summary}</span>}
-        <span>{p ? `${BOARD_NAMES[p.board as keyof typeof BOARD_NAMES] ?? p.board}${onGpioBoard(p) ? ' + GPIO board' : ''} + ${count(p.parts.length, 'part')} · ${count(p.wires.length, 'wire')}` : 'MicroLab'}</span>
+        {/* M14 (screen 38): "2 micro:bits" when the project has micro:bit 2 */}
+        <span>{p ? `${p.microbits?.length ? `${p.microbits.length + 1} micro:bits` : BOARD_NAMES[p.board as keyof typeof BOARD_NAMES] ?? p.board}${onGpioBoard(p) ? ' + GPIO board' : ''} + ${count(p.parts.length, 'part')} · ${count(p.wires.length, 'wire')}` : 'MicroLab'}</span>
       </span>
       </div>
       <ZoomControl api={api} />

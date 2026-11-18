@@ -159,3 +159,65 @@ describe('M14.4 another micro:bit on the canvas', () => {
     expect(within(s.svg()).queryByRole('img', { name: 'micro:bit 2' })).toBeNull();
   });
 });
+
+/** M14.5 (screen 38): while both run, the micro:bit card works on the one chosen at its top (or clicked last); its
+ *  Radio list has both micro:bits' messages; a message is drawn on its way. */
+describe('M14.5 the card and the radio while two micro:bits run', () => {
+  async function running() {
+    const runs: Started[] = [];
+    const start: StartRun = (req, events) => {
+      const r = { ...req, events, setInput: vi.fn(), stop: vi.fn() };
+      runs.push(r);
+      return { stop: r.stop, setInput: r.setInput, close: vi.fn(), type: vi.fn() };
+    };
+    render(<App api={fakeApi()} width={1440} startRun={start} audio={() => null} />);
+    await newProjectFromStart('New micro:bit project');
+    fireEvent.click(screen.getByRole('button', { name: 'Parts' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'micro:bit' })).getByRole('button', { name: /^Another micro:bit/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Run microbit2\.py/ }));
+    const card = () => within(screen.getByRole('group', { name: 'micro:bit inputs' }));
+    return { runs, card };
+  }
+
+  it('Run starts both; the status bar says 2 micro:bits; the console has a pane for each', async () => {
+    const s = await running();
+    expect(s.runs.map((r) => r.entry)).toEqual(['main.py', 'microbit2.py']);
+    expect(screen.getByRole('status')).toHaveTextContent(/2 micro:bits \+ 0 parts/);
+    expect(screen.getByRole('log', { name: 'Console of micro:bit 1' })).toBeInTheDocument();
+    expect(screen.getByRole('log', { name: 'Console of micro:bit 2' })).toHaveTextContent('running microbit2.py');
+  });
+
+  it('the card works on micro:bit 1, then on micro:bit 2 when it is chosen at its top', async () => {
+    const s = await running();
+    fireEvent.mouseDown(s.card().getByRole('button', { name: 'A' }));
+    fireEvent.mouseUp(window);
+    expect(s.runs[0]!.setInput).toHaveBeenCalledWith('pressed:board.A', 1);
+    fireEvent.click(s.card().getByRole('radio', { name: 'micro:bit 2' }));
+    fireEvent.mouseDown(s.card().getByRole('button', { name: 'B' }));
+    fireEvent.mouseUp(window);
+    expect(s.runs[1]!.setInput).toHaveBeenCalledWith('pressed:board.B', 1);
+    expect(s.runs[0]!.setInput).not.toHaveBeenCalledWith('pressed:board.B', 1);
+  });
+
+  it('a message micro:bit 1 sends: in the radio list with who heard it, and drawn on its way', async () => {
+    const s = await running();
+    act(() => s.runs[1]!.events.onBoard({ pins: {}, radioSettings: { on: true, channel: 7, group: 1 } }));
+    act(() => s.runs[0]!.events.onBoard({ pins: {}, radio: [{ hex: '01000168656c6c6f', channel: 7, group: 1 }] }));
+    const list = s.card().getByRole('list', { name: 'Radio messages' });
+    expect(within(list).getAllByRole('listitem').map((l) => l.textContent)).toEqual(['1"hello"group 1 →2heard it']);
+    const svg = screen.getByRole('application', { name: 'Circuit canvas' });
+    expect(svg.querySelector('[data-radio-flight]')).toHaveAttribute('data-radio-flight', '1 "hello" heard');
+    act(() => s.runs[0]!.events.onBoard({ pins: {}, radio: [{ hex: '01000161', channel: 7, group: 3 }] }));
+    expect(within(list).getAllByRole('listitem').at(-1)).toHaveTextContent('"a"group 3 →nobody: micro:bit 2 is on group 1');
+  });
+
+  it('the card\'s message goes to the micro:bit chosen', async () => {
+    const s = await running();
+    fireEvent.click(s.card().getByRole('radio', { name: 'micro:bit 2' }));
+    act(() => s.runs[1]!.events.onBoard({ pins: {}, radioSettings: { on: true, channel: 7, group: 1 } }));
+    fireEvent.change(s.card().getByRole('textbox', { name: 'A message to micro:bit 2 from a third micro:bit' }), { target: { value: 'hi' } });
+    fireEvent.click(s.card().getByRole('button', { name: 'Send' }));
+    expect(s.runs[1]!.setInput).toHaveBeenLastCalledWith('radio:seq', 1);
+    expect(s.runs[0]!.setInput).not.toHaveBeenCalledWith('radio:seq', 1);
+  });
+});
