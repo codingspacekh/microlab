@@ -12,7 +12,7 @@ import { freeTurn, kindBox, kindTerminals, PART_KINDS, turnsOf, type PartKind } 
  */
 export interface Point { x: number; y: number }
 /** Where things are: the board, each breadboard, and each part beside the breadboard (M7), with its quarter turns. */
-export interface View { board: Point; breadboards: Record<string, Point>; parts?: Record<string, Point & { turns?: number }>; boardTurns?: number }
+export interface View { board: Point; breadboards: Record<string, Point>; parts?: Record<string, Point & { turns?: number }>; boardTurns?: number; microbits?: Record<string, Point> }
 
 /** A point of the board's picture ([x, y] on it) on the canvas: turned `view.boardTurns` quarters clockwise about the
  *  picture's middle (M7, the teacher's request). */

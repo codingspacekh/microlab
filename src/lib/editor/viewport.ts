@@ -2,6 +2,7 @@ import { strips, connect } from '../circuit';
 import { toCircuit, type Project } from '../project';
 import { BREADBOARD, boardBox, pointAt, type Point, type Scene } from './geometry';
 import { boardData } from './library';
+import { microbitBox, microbitsOf } from './microbits';
 import { freeBox, kindTerminals, PART_KINDS } from './parts';
 
 /**
@@ -29,6 +30,8 @@ export function fitBox(scene: Scene, pad = PAD): Box {
     boxes.push({ x: at.x, y: at.y + s.top, w: s.width, h: s.height });
   }
   for (const w of scene.project.wires) for (const p of w.via ?? []) boxes.push({ x: p.x, y: p.y, w: 0, h: 0 });
+  // the other micro:bits (M14)
+  for (const m of microbitsOf(scene.project)) { const b = microbitBox(scene, m.id); if (b) boxes.push(b); }
   // the parts that lie beside the breadboard (M7)
   for (const part of scene.project.parts) {
     const at = scene.view.parts?.[part.id];

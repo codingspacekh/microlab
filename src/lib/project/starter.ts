@@ -43,6 +43,23 @@ while True:
 `;
 }
 
+/** micro:bit 2's program (M14, F-126, screen 38b): made when it is added, a short program that listens, on the
+ *  group micro:bit 1's program would choose first. */
+export const MICROBIT2_FILE = 'microbit2.py';
+export const MICROBIT2_STARTER = `# micro:bit 2's own program: it listens for micro:bit 1
+from microbit import *
+import radio
+
+radio.config(group=1)
+radio.on()
+
+while True:
+    message = radio.receive()
+    if message:
+        display.scroll(message)
+    sleep(20)
+`;
+
 export function newProject(board: BoardId): ProjectDoc {
   if (!isBoardId(board)) throw new Error(`there is no board "${String(board)}"`);
   return {

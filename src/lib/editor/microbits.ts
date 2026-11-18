@@ -1,0 +1,73 @@
+import type { Project, ProjectDoc } from '../project';
+import { MICROBIT2_FILE, MICROBIT2_STARTER } from '../project/starter';
+import { boardBox, sceneOf, snapToGrid, type Point, type Scene } from './geometry';
+import { MICROBIT_ALONE_ART } from './library';
+
+/**
+ * M14 (F-126, screens 38, 38b): the micro:bits beside the project's own — micro:bit 2, alone (no wires or parts),
+ * running its own file and talking to micro:bit 1 by radio. Pure functions on the project, as every edit.
+ */
+export const MICROBIT2 = 'mb2';
+/** Drawing units between micro:bit 1 and micro:bit 2 when it is put down: room for the radio's waves between them. */
+const BESIDE = 200;
+
+export interface OtherMicrobit { id: string; file: string }
+
+export function microbitsOf(project: Pick<Project, 'microbits'>): OtherMicrobit[] {
+  return project.microbits ?? [];
+}
+
+/** Another micro:bit (screen 38b): micro:bit 2 right of micro:bit 1, its file made from the listening starter unless
+ *  the project has one of that name. Only a micro:bit project, and one at most: else the doc as it was. */
+export function addMicrobit(doc: ProjectDoc): ProjectDoc {
+  const { project } = doc;
+  if (project.board !== 'microbit-v2' || microbitsOf(project).length) return doc;
+  const scene = sceneOf(project);
+  const one = boardBox(scene);
+  const at = snapToGrid({ x: one.x + one.w + BESIDE, y: one.y });
+  return {
+    project: {
+      ...project,
+      microbits: [{ id: MICROBIT2, file: MICROBIT2_FILE }],
+      view: { ...scene.view, microbits: { ...scene.view.microbits, [MICROBIT2]: at } },
+    },
+    files: MICROBIT2_FILE in doc.files ? doc.files : { ...doc.files, [MICROBIT2_FILE]: MICROBIT2_STARTER },
+  };
+}
+
+export function moveMicrobit(project: Project, id: string, at: Point): Project {
+  const view = project.view ?? sceneOf(project).view;
+  return { ...project, view: { ...view, microbits: { ...view.microbits, [id]: snapToGrid(at) } } };
+}
+
+/** Its program (its inspector's Runs): any .py file of the project. */
+export function setMicrobitFile(project: Project, id: string, file: string): Project {
+  return { ...project, microbits: microbitsOf(project).map((m) => (m.id === id ? { ...m, file } : m)) };
+}
+
+/** Deleted (its inspector): its file stays in the project. */
+export function removeMicrobit(project: Project, id: string): Project {
+  const rest = microbitsOf(project).filter((m) => m.id !== id);
+  const out: Project = { ...project };
+  if (rest.length) out.microbits = rest;
+  else delete out.microbits;
+  if (!project.view?.microbits) return out;
+  const places = { ...project.view.microbits };
+  delete places[id];
+  const view: NonNullable<Project['view']> = { ...project.view, microbits: places };
+  if (!Object.keys(places).length) delete view.microbits;
+  return { ...out, view };
+}
+
+/** Where a micro:bit beside the project's own is drawn: its top-left corner and size (the micro:bit alone's art). */
+export function microbitBox(scene: Scene, id: string): { x: number; y: number; w: number; h: number } | undefined {
+  if (!microbitsOf(scene.project).some((m) => m.id === id)) return undefined;
+  const at = scene.view.microbits?.[id] ?? defaultPlace(scene);
+  return { x: at.x, y: at.y, w: MICROBIT_ALONE_ART.width, h: MICROBIT_ALONE_ART.height };
+}
+
+/** A project written by hand with micro:bit 2 but no place for it: right of micro:bit 1. */
+function defaultPlace(scene: Scene): Point {
+  const one = boardBox(scene);
+  return snapToGrid({ x: one.x + one.w + BESIDE, y: one.y });
+}
