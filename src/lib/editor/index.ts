@@ -22,5 +22,5 @@ export type { ApiItem, ApiKind } from './api/model';
 export { completeAt, signatureAt } from './api/complete';
 export type { Suggestion } from './api/complete';
 export { indentGuides, type LineGuides } from './indent';
-export { MICROBIT2, addMicrobit, microbitBox, microbitsOf, moveMicrobit, removeMicrobit, runsOf, setMicrobitFile } from './microbits';
+export { MICROBIT2, addMicrobit, microbitBox, microbitPlace, microbitsOf, moveMicrobit, radioAlone, removeMicrobit, runsOf, setMicrobitFile, usesRadio } from './microbits';
 export type { OtherMicrobit } from './microbits';

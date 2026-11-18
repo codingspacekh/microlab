@@ -3,7 +3,8 @@ import type { BoardId } from '@lib/boards';
 import { faultCards, type FaultCard } from '@lib/circuit';
 import { printNames } from '@lib/plot';
 import type { CheckItem } from '@lib/project';
-import { addMicrobit, boardData, completeAt, EMPTY_HISTORY, microbitsOf, PART_KINDS, record, type History } from '@lib/editor';
+import { addMicrobit, boardData, completeAt, EMPTY_HISTORY, microbitsOf, PART_KINDS, radioAlone, record, usesRadio, type History } from '@lib/editor';
+import { MICROBIT2_FILE } from '@lib/project';
 import { microbitAlone, onGpioBoard, spaceNote, type ProjectDoc } from '@lib/project';
 import { Console, type BoardConsoleView, type ConsoleTab } from '../console/Console';
 import { CodeEditor } from '../editor/CodeEditor';
@@ -64,6 +65,8 @@ export interface WorkspaceProps {
   second?: SecondRun;
   firstRunning?: boolean;
   radioNotes?: RadioNote[];
+  /** Stop the run (M14.7: Add micro:bit 2 while it runs stops it first). */
+  onStop?: () => void;
   onClearConsole: () => void;
   /** The real board's console (M10.4, screen 16), its tab chosen or not. */
   board?: BoardConsoleView;
@@ -109,7 +112,7 @@ const MOD_KEY = typeof navigator !== 'undefined' && /Mac/.test(navigator.platfor
 const IDLE_RUN: Pick<RunState, 'parts' | 'board'> = { parts: {}, board: { pins: {} } };
 
 export function Workspace({
-  api, width: fixed, doc, onChange, run, running, onInput, onRadio, second, firstRunning = running, radioNotes = [], onClearConsole, board: realBoard, consoleTab, consoleSplit, onConsoleTab, banner, onType, onSoftReset,
+  api, width: fixed, doc, onChange, run, running, onInput, onRadio, second, firstRunning = running, radioNotes = [], onStop, onClearConsole, board: realBoard, consoleTab, consoleSplit, onConsoleTab, banner, onType, onSoftReset,
   onReplace, onClearFaults, onClearPlot, check, history = EMPTY_HISTORY, onHistory, onUndo, onRedo, file = 'main.py', onFile, runFile = file, onLearn,
 }: WorkspaceProps) {
   const { ref, width } = useWidth(fixed);
@@ -308,6 +311,7 @@ export function Workspace({
   };
   /** Another micro:bit (M14, screen 38b): micro:bit 2 and its file — one undo step (the file stays) — and its file opened. */
   const addSecond = () => {
+    if (running) onStop?.();   // M14.7: from micro:bit 2's place or the card while micro:bit 1 runs alone
     const next = addMicrobit(doc);
     if (next === doc) return;
     merging.current = { ...merging.current, key: '' };
@@ -316,6 +320,12 @@ export function Workspace({
     onChange(next);
     openFile(microbitsOf(next.project)[0]!.file);
   };
+
+  /** Nobody to hear it (M14.7, screen 38c): the program that sends by radio — main.py first — and the file micro:bit 2
+   *  would run. */
+  const alone = radioAlone(doc)
+    ? { file: MICROBIT2_FILE, sender: ['main.py', ...Object.keys(doc.files).sort()].find((f) => { const c = doc.files[f]; return f.endsWith('.py') && typeof c === 'string' && usesRadio(c); })! }
+    : undefined;
 
   /** Put down from the parts panel: dragged (press), or picked up with Enter (keys). */
   // the parts panel's search (the teacher's request, M7): by name, what it is, its type and its group
@@ -350,7 +360,7 @@ export function Workspace({
       <section className={partsOpen ? 'canvas with-drawer' : 'canvas'} aria-label="Circuit" style={{ '--drawer': `${partsPx}px` } as React.CSSProperties}>
         <Canvas project={project} onChange={(p) => setProject(p)} placing={placing} onPlacing={setPlacing} selection={selection} onSelect={setSelection}
           running={running} outputs={running || run.ended ? run : IDLE_RUN} onInput={onInput} onRadio={onRadio}
-          onAddMicrobit={addSecond} radioNotes={radioNotes}
+          onAddMicrobit={addSecond} radioNotes={radioNotes} radioAlone={alone}
           {...(second ? { secondOutputs: second.state.board, onInput2: second.setInput, onRadio2: second.hear } : {})}
           onUndo={onUndo} onRedo={onRedo} onOpenParts={() => setPartsOpen(true)} inset={partsOpen ? partsPx : 0} notice={notice}
           faults={cards} burnt={run.burnt} onReplace={onReplace} canUndo={history.past.length > 0} focus={focus} onLearn={onLearn} />

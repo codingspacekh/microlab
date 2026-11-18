@@ -38,7 +38,8 @@ export function useRuns(start: StartRun = realStart) {
 
   /** micro:bit `from` sent `m`: the other hears it if it runs with its radio on the same channel and group. */
   const carry = (from: 1 | 2, m: Air) => {
-    if (!has2.current) return;   // micro:bit 1 alone: its card lists what it sent, as before M14
+    // micro:bit 1 alone (M14.7, screen 38c): nobody heard it — there's no micro:bit 2
+    if (!has2.current) { if (from === 1) note({ from, m, heard: [], why: "there's no micro:bit 2" }); return; }
     const to = from === 1 ? pair.current.two : pair.current.one;
     if (!to) return;
     const runs = to.state.status === 'running';

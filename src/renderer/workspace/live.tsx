@@ -355,8 +355,8 @@ const MOMENTS: [string, [number, number, number]][] = [['Freefall', [0, 0, 0]], 
 
 /** A radio message as the program sent it (hex): a string (after modradio.c's 3-byte header) in quotes, else its bytes. */
 /** One line of the radio list (M14, screen 38): who sent it, what, on which group, and who heard it — or why not. */
-function RadioLine({ note }: { note: RadioNote }) {
-  const who = note.from === 0 ? <span className="tiny muted">card</span> : <span className={`mbn ${note.from === 1 ? 'one' : 'two'}`} aria-label={`micro:bit ${note.from}`}>{note.from}</span>;
+function RadioLine({ note, solo = false }: { note: RadioNote; solo?: boolean }) {
+  const who = solo ? null : note.from === 0 ? <span className="tiny muted">card</span> : <span className={`mbn ${note.from === 1 ? 'one' : 'two'}`} aria-label={`micro:bit ${note.from}`}>{note.from}</span>;
   const group = note.m.group >= 0 ? `group ${note.m.group}` : 'any group';
   return (
     <li>
@@ -381,7 +381,13 @@ export interface CardPair {
   notes: RadioNote[];
 }
 
-export function MicrobitCard({ live, onClose, style, radio = [], onRadio, pair }: { live: Live; onClose: () => void; style: CSSProperties; radio?: Air[]; onRadio?: (m: Air) => void; pair?: CardPair }) {
+/** One micro:bit sending, nobody to hear it (M14.7, screen 38c): what it sent, heard by nobody, and Add micro:bit 2. */
+export interface CardAlone {
+  notes: RadioNote[];
+  onAdd: () => void;
+}
+
+export function MicrobitCard({ live, onClose, style, radio = [], onRadio, pair, alone }: { live: Live; onClose: () => void; style: CSSProperties; radio?: Air[]; onRadio?: (m: Air) => void; pair?: CardPair; alone?: CardAlone }) {
   const movable = useMovable(true);
   const [message, setMessage] = useState('');
   // the accelerometer's gesture from the dropdown (the teacher's request): a posture stays; a moment (freefall, 3g …)
@@ -526,9 +532,18 @@ export function MicrobitCard({ live, onClose, style, radio = [], onRadio, pair }
         ) : (
           <>
             <div className="small"><Icon name="wire" size={12} /> <b>Radio</b> <span className="tiny muted">· sent by this micro:bit</span></div>
-            <ul className="tiny mono sent" aria-label="Radio messages sent">
-              {radio.length ? radio.map((m, i) => <li key={i}>{radioText(m.hex)}</li>) : <li className="muted">nothing yet</li>}
-            </ul>
+            {alone ? (
+              <>
+                <ul className="tiny rlog" aria-label="Radio messages sent">
+                  {alone.notes.length ? alone.notes.map((n) => <RadioLine key={n.n} note={n} solo />) : <li className="muted">nothing yet</li>}
+                </ul>
+                {alone.notes.length > 0 && <button type="button" className="add2 tiny" onClick={alone.onAdd}>Add micro:bit 2</button>}
+              </>
+            ) : (
+              <ul className="tiny mono sent" aria-label="Radio messages sent">
+                {radio.length ? radio.map((m, i) => <li key={i}>{radioText(m.hex)}</li>) : <li className="muted">nothing yet</li>}
+              </ul>
+            )}
           </>
         )}
         <form className="row" onSubmit={(e) => {

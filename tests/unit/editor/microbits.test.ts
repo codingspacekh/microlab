@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { addMicrobit, runsOf, boardBox, microbitBox, microbitsOf, moveMicrobit, removeMicrobit, sceneOf, setMicrobitFile, MICROBIT_ALONE_ART } from '@lib/editor';
+import { addMicrobit, runsOf, boardBox, microbitBox, microbitPlace, microbitsOf, moveMicrobit, radioAlone, removeMicrobit, sceneOf, setMicrobitFile, usesRadio, MICROBIT_ALONE_ART } from '@lib/editor';
 import { fitBox } from '../../../src/lib/editor/viewport';
-import { MICROBIT2_FILE, MICROBIT2_STARTER, newProject, parseProject, readMlab, writeMlab } from '@lib/project';
+import { MICROBIT2_FILE, MICROBIT2_STARTER, newProject, parseProject, readMlab, writeMlab, type ProjectDoc } from '@lib/project';
 
 /** M14.2 (F-126, screen 38b): a micro:bit project's second micro:bit — its own file, its place, added, moved,
  *  deleted, its file changed. */
@@ -72,5 +72,38 @@ describe('M14.2 the second micro:bit in the project', () => {
     expect(runsOf(newProject('microbit-v2'), 'main.py')).toEqual({ first: 'main.py' });
     const lost = { ...two, files: { 'main.py': two.files['main.py']! } };
     expect(runsOf(lost, 'main.py')).toEqual({ first: 'main.py', missing: 'microbit2.py' });
+  });
+});
+
+/** M14.7 (screen 38c): a micro:bit project whose program sends by radio, with no micro:bit 2 to hear it — micro:bit 2's
+ *  place is kept beside micro:bit 1, with Add micro:bit 2. */
+describe('M14.7 nobody to hear it', () => {
+  const sender = (files: Record<string, string>): ProjectDoc => ({ ...newProject('microbit-v2'), files });
+
+  it('a program uses radio when it imports it', () => {
+    expect(usesRadio('from microbit import *\nimport radio\n')).toBe(true);
+    expect(usesRadio('import microbit, radio')).toBe(true);
+    expect(usesRadio('  from radio import send')).toBe(true);
+    expect(usesRadio('# import radio\nprint(1)')).toBe(false);
+    expect(usesRadio('import radiometer')).toBe(false);
+    expect(usesRadio('print("import radio")')).toBe(false);
+  });
+
+  it('a micro:bit project with a program using radio and no micro:bit 2: yes; any .py file counts', () => {
+    expect(radioAlone(sender({ 'main.py': 'import radio' }))).toBe(true);
+    expect(radioAlone(sender({ 'main.py': 'print(1)', 'microbit2.py': 'import radio' }))).toBe(true);
+    expect(radioAlone(sender({ 'main.py': 'print(1)', 'notes.txt': 'import radio' }))).toBe(false);
+    expect(radioAlone(newProject('microbit-v2'))).toBe(false);   // the starter doesn't use radio
+  });
+
+  it('not with micro:bit 2 there, nor on a Pico W', () => {
+    expect(radioAlone(addMicrobit(sender({ 'main.py': 'import radio' })))).toBe(false);
+    expect(radioAlone({ ...newProject('pico-w'), files: { 'main.py': 'import radio' } })).toBe(false);
+  });
+
+  it("its place is where Add micro:bit 2 puts it", () => {
+    const doc = sender({ 'main.py': 'import radio' });
+    const added = sceneOf(addMicrobit(doc).project);
+    expect(microbitPlace(sceneOf(doc.project))).toEqual(microbitBox(added, 'mb2'));
   });
 });

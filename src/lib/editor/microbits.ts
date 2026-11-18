@@ -72,6 +72,23 @@ function defaultPlace(scene: Scene): Point {
   return snapToGrid({ x: one.x + one.w + BESIDE, y: one.y });
 }
 
+/** Where Add micro:bit 2 puts micro:bit 2 (screen 38c): its box right of micro:bit 1. */
+export function microbitPlace(scene: Scene): { x: number; y: number; w: number; h: number } {
+  const at = defaultPlace(scene);
+  return { x: at.x, y: at.y, w: MICROBIT_ALONE_ART.width, h: MICROBIT_ALONE_ART.height };
+}
+
+/** A program imports radio (`import radio`, `import microbit, radio`, `from radio import …`); not in a comment. */
+export function usesRadio(code: string): boolean {
+  return /^[ \t]*(?:import[ \t]+[^#\n]*\bradio\b(?![\w.])|from[ \t]+radio[ \t]+import\b)/m.test(code);
+}
+
+/** Nobody to hear it (M14.7, screen 38c): a micro:bit project without micro:bit 2, one of whose .py files uses radio. */
+export function radioAlone(doc: ProjectDoc): boolean {
+  if (doc.project.board !== 'microbit-v2' || microbitsOf(doc.project).length) return false;
+  return Object.entries(doc.files).some(([name, code]) => name.endsWith('.py') && typeof code === 'string' && usesRadio(code));
+}
+
 /** What each micro:bit runs when Run is pressed with `entry` open (M14, screen 38): micro:bit 1 the open file — but
  *  main.py when micro:bit 2's file is the one open — and micro:bit 2 its own file, with micro:bit 2 alone as its
  *  circuit. `second` is missing without micro:bit 2; `missing` names its file when the project hasn't got it. */

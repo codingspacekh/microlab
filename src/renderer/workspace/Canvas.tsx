@@ -5,7 +5,7 @@ import {
   legsCentre, moveBoard, moveBreadboard, moveParts, nearestPoint, panBy, partKind, PITCH, pointAt, rotateParts, sceneOf,
   putInGpioBoard, RING_LABELS, setUsb, snapPart, snapToGrid, usedPoints, zoomAt, ZOOM, type Art, type Box, type Legs, type Point, type Scene,
   boardAt, boardBox, freeBox, freeTurn, isFree, kindTerminals, rotateBoard, setPartProp, terminalsOf,
-  MICROBIT2, MICROBIT_ALONE_ART, microbitBox, microbitsOf, moveMicrobit, removeMicrobit,
+  MICROBIT2, MICROBIT_ALONE_ART, microbitBox, microbitPlace, microbitsOf, moveMicrobit, removeMicrobit,
 } from '@lib/editor';
 import { meterReading, probePlace, type BreadboardSize, type FaultCard } from '@lib/circuit';
 import type { BoardId } from '@lib/boards';
@@ -144,6 +144,9 @@ export interface CanvasProps {
   onInput2?: (name: string, value: number) => void;
   onRadio2?: (m: Air) => void;
   radioNotes?: RadioNote[];
+  /** Nobody to hear it (M14.7, screen 38c): a program uses radio and there's no micro:bit 2 — its place is drawn beside
+   *  micro:bit 1 with Add micro:bit 2, which runs `radioAlone.file`. */
+  radioAlone?: { file: string; sender: string } | undefined;
   /** Open the parts panel (M6.8: the Start building card's Add parts). */
   onOpenParts?: () => void;
   /** Screen pixels at the left covered by the open parts panel (M6.8): the drawing is fitted beside it. */
@@ -184,7 +187,7 @@ const PALETTE = ['green', 'yellow', 'blue', 'orange', 'purple'];
 const NO_OUTPUTS = { parts: {}, board: { pins: {} } };
 
 export function Canvas({
-  project, onChange, placing, onPlacing, selection, onSelect, running = false, outputs = NO_OUTPUTS, onInput, onRadio, onAddMicrobit, secondOutputs, onInput2, onRadio2, radioNotes = [],
+  project, onChange, placing, onPlacing, selection, onSelect, running = false, outputs = NO_OUTPUTS, onInput, onRadio, onAddMicrobit, secondOutputs, onInput2, onRadio2, radioNotes = [], radioAlone,
   onUndo, onRedo, onOpenParts, inset = 0, notice, faults = [], burnt = [], onReplace, canUndo = false, focus, onLearn,
 }: CanvasProps) {
   const svg = useRef<SVGSVGElement>(null);
@@ -216,15 +219,27 @@ export function Canvas({
   useEffect(() => { if (notice) { setProblem(null); setInfo(notice.text); } }, [notice]);
   // fitted again when a breadboard changes size, and when the micro:bit goes into its GPIO board or out (M6.9)
   // … and when micro:bit 2 comes or goes (M14)
-  const sizes = `${project.breadboards.map((b) => b.size).join()}|${microbitAlone(project)}|${microbitsOf(project).length}`;
-  const [viewBox, setViewBox] = useState<Box>(() => fitBox(sceneOf(project)));
+  // … and when micro:bit 2's place comes or goes (M14.7)
+  const ghost = !!radioAlone && !!onAddMicrobit && !microbitsOf(project).length;
+  const sizes = `${project.breadboards.map((b) => b.size).join()}|${microbitAlone(project)}|${microbitsOf(project).length}|${ghost}`;
+  /** The whole drawing, with micro:bit 2's place when it is drawn (M14.7). */
+  const whole = (p: Project) => {
+    const sc = sceneOf(p);
+    const b = fitBox(sc);
+    if (!ghost) return b;
+    const g = microbitPlace(sc);
+    const x1 = Math.max(b.x + b.w, g.x + g.w + PLACE_PAD);
+    const y1 = Math.max(b.y + b.h, g.y + g.h + PLACE_PAD);
+    return { x: b.x, y: b.y, w: x1 - b.x, h: y1 - b.y };
+  };
+  const [viewBox, setViewBox] = useState<Box>(() => whole(project));
   /** The drawing fitted to what can be seen of the canvas (beside the parts panel when it is open). */
   const fitted = (p: Project) => {
     const r = svg.current?.getBoundingClientRect();
-    return fitBeside(fitBox(sceneOf(p)), r?.width ?? 0, r?.height ?? 0, inset, cardOver.current ? CARD_PX : 0);
+    return fitBeside(whole(p), r?.width ?? 0, r?.height ?? 0, inset, cardOver.current ? CARD_PX : 0);
   };
   // M14: two micro:bits running with the card open — both fitted left of it, so neither is under it
-  const over = running && paired && boardOpen;
+  const over = running && (paired || ghost) && boardOpen;
   useEffect(() => {
     if (cardOver.current === over) return;
     cardOver.current = over;
@@ -916,7 +931,10 @@ export function Canvas({
             </g>
           );
         })}
-        {running && paired && <RadioFlight scene={scene} note={radioNotes.at(-1)} />}
+        {ghost && radioAlone && onAddMicrobit && (
+          <MicrobitPlace box={microbitPlace(scene)} file={radioAlone.file} sender={radioAlone.sender} running={running} onAdd={onAddMicrobit} />
+        )}
+        {running && (paired || ghost) && <RadioFlight scene={scene} note={radioNotes.at(-1)} />}
         {lit && <Joined scene={scene} strips={lit.strips} points={lit.points} />}
         {shown.wires.filter((w) => !onTerminal(w)).map(drawWire)}
         {!running && selection.length === 1 && selection[0]!.kind === 'wire' && (() => {
@@ -1113,7 +1131,8 @@ export function Canvas({
             {running && boardOpen && project.board === 'microbit-v2' && (paired
               ? <MicrobitCard key={target} live={target === 2 ? live2 : live} onClose={() => setBoardOpen(false)} style={{ right: 14, top: 14 }}
                   onRadio={target === 2 ? onRadio2 : onRadio} pair={{ target, onTarget: setTarget, notes: radioNotes }} />
-              : <MicrobitCard live={live} onClose={() => setBoardOpen(false)} style={{ right: 14, top: 14 }} radio={outputs.board.radio} onRadio={onRadio} />)}
+              : <MicrobitCard live={live} onClose={() => setBoardOpen(false)} style={{ right: 14, top: 14 }} radio={outputs.board.radio} onRadio={onRadio}
+                  {...(ghost && onAddMicrobit ? { alone: { notes: radioNotes, onAdd: onAddMicrobit } } : {})} />)}
             {/* M7 slice 5: a terminal for each USB-serial adapter, a phone for each Bluetooth module, a GPS's place */}
             {running && project.parts.some((p) => ['usb-serial', 'hc05', 'gps'].includes(p.type)) && (
               <div className="serial-cards">
@@ -1227,7 +1246,8 @@ function RadioFlight({ scene, note }: { scene: Scene; note?: RadioNote }) {
     const t = setTimeout(() => setShown(undefined), FLIGHT_MS);
     return () => clearTimeout(t);
   }, [note?.n]);
-  const two = microbitBox(scene, MICROBIT2);
+  // no micro:bit 2 (M14.7): towards its place, heard by nobody
+  const two = microbitBox(scene, MICROBIT2) ?? (shown?.from === 1 ? microbitPlace(scene) : undefined);
   if (!shown || shown.from === 0 || !two) return null;
   const one = boardBox(scene);
   const [from, to] = shown.from === 1 ? [one, two] : [two, one];
@@ -1252,8 +1272,31 @@ function RadioFlight({ scene, note }: { scene: Scene; note?: RadioNote }) {
       <g transform={`translate(${mid.x - w / 2} ${mid.y - 34})`}>
         <rect width={w} height={44} rx={10} stroke={colour} className="bubble" />
         <text x={w / 2} y={20} className="msg">{text}</text>
-        <text x={w / 2} y={35} className="grp">{shown.heard.length ? group : `${group} · not heard`}</text>
+        <text x={w / 2} y={35} className="grp">{shown.heard.length ? group : microbitBox(scene, MICROBIT2) ? `${group} · not heard` : 'nobody heard it'}</text>
       </g>
+    </g>
+  );
+}
+
+/** Drawing units round micro:bit 2's place when the canvas is fitted (M14.7). */
+const PLACE_PAD = 24;
+
+/** micro:bit 2's place (M14.7, screen 38c): dashed, the size of a micro:bit, beside micro:bit 1 — nobody hears what its
+ *  program sends; Add micro:bit 2 (while it runs: stopped first). */
+function MicrobitPlace({ box, file, sender, running, onAdd }: { box: { x: number; y: number; w: number; h: number }; file: string; sender: string; running: boolean; onAdd: () => void }) {
+  const cx = box.x + box.w / 2;
+  const bw = 220;
+  return (
+    <g className="mbplace" data-microbit-place="">
+      <rect className="outline" x={box.x} y={box.y} width={box.w} height={box.h} rx={18} />
+      <text className="t1" x={cx} y={box.y + 86}>No micro:bit to hear it</text>
+      <text className="t2" x={cx} y={box.y + 108}>{sender} sends by radio</text>
+      <g role="button" tabIndex={0} aria-label="Add micro:bit 2" className="add" onMouseDown={(e) => e.stopPropagation()}
+        onClick={onAdd} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAdd(); } }}>
+        <rect x={cx - bw / 2} y={box.y + 132} width={bw} height={40} rx={10} />
+        <text x={cx} y={box.y + 157}>+ Add micro:bit 2</text>
+      </g>
+      <text className="t3" x={cx} y={box.y + 196}>{running ? 'stops the program, then adds it' : 'it runs '}{!running && <tspan className="mono">{file}</tspan>}</text>
     </g>
   );
 }

@@ -60,3 +60,26 @@ test('M14 two micro:bits talk by radio: micro:bit 1 sends when A is pressed, mic
   await win.getByRole('button', { name: 'Stop' }).click();
   await expect(win.getByRole('button', { name: /^Run / })).toBeVisible({ timeout: 3000 });
 });
+
+/** M14.7 (screen 38c): one micro:bit sending by radio, nobody to hear it — micro:bit 2's place beside it says so; A
+ *  pressed, the message goes heard by nobody; Add micro:bit 2 stops the run and adds it; Run then starts both. */
+test('M14.7 nobody to hear it: micro:bit 2\'s place, the message heard by nobody, Add micro:bit 2', async () => {
+  const win = await app.firstWindow();
+  await newProject(win, 'New micro:bit project');
+  await setCode(win, ['from microbit import *', 'import radio', 'radio.config(group=1)', 'radio.on()', 'while True:',
+    '    if button_a.was_pressed():', "        radio.send('hello')", "        print('sent hello')", '    sleep(20)', ''].join('\n'), 'main.py');
+  const canvas = win.getByRole('application', { name: 'Circuit canvas' });
+  await expect(canvas.getByRole('button', { name: 'Add micro:bit 2' })).toBeVisible();
+  await win.getByRole('button', { name: /^Run main\.py/ }).click();
+  const card = win.getByRole('group', { name: 'micro:bit inputs' });
+  await win.waitForTimeout(800);
+  await card.getByRole('button', { name: 'A', exact: true }).click();
+  await expect(card.getByRole('list', { name: 'Radio messages sent' })).toContainText("nobody: there's no micro:bit 2", { timeout: 3000 });
+  if (process.env.SHOT) await win.screenshot({ path: process.env.SHOT });
+  await card.getByRole('button', { name: 'Add micro:bit 2' }).click();
+  await expect(win.getByRole('img', { name: 'micro:bit 2' })).toBeVisible();
+  await expect(win.getByRole('button', { name: /^Run / })).toBeVisible({ timeout: 3000 });
+  await win.getByRole('button', { name: /^Run / }).click();
+  await expect(win.getByRole('log', { name: 'Console of micro:bit 2' })).toContainText('running microbit2.py', { timeout: 5000 });
+  await win.getByRole('button', { name: 'Stop' }).click();
+});

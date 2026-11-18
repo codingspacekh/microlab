@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { addMicrobit } from '@lib/editor';
 import { newProject, type ProjectDoc } from '@lib/project';
@@ -113,6 +113,16 @@ describe('M14.3 two micro:bits run together', () => {
 
 /** M14.4 (screen 38b): Another micro:bit from the parts panel's micro:bit group; micro:bit 2 drawn with its tag; its
  *  inspector (the file it runs, Delete); its file opened; one undo step. */
+describe('M14.7 one micro:bit sending, nobody to hear it', () => {
+  it('a message micro:bit 1 sends with no micro:bit 2: in the list, heard by nobody, and why', () => {
+    const { runs, hook } = setup();
+    act(() => hook.result.current.run({ ...newProject('microbit-v2'), files: { 'main.py': 'import radio' } }, 'main.py', 'BBC micro:bit V2'));
+    act(() => runs[0]!.events.onBoard({ pins: {}, radio: [{ hex: '01000168656c6c6f', channel: 7, group: 1 }] }));
+    expect(hook.result.current.radio).toEqual([expect.objectContaining({ from: 1, heard: [], why: "there's no micro:bit 2" })]);
+    expect(hook.result.current.second).toBeUndefined();
+  });
+});
+
 describe('M14.4 another micro:bit on the canvas', () => {
   async function app() {
     render(<App api={fakeApi()} width={1440} />);
@@ -219,5 +229,64 @@ describe('M14.5 the card and the radio while two micro:bits run', () => {
     fireEvent.click(s.card().getByRole('button', { name: 'Send' }));
     expect(s.runs[1]!.setInput).toHaveBeenLastCalledWith('radio:seq', 1);
     expect(s.runs[0]!.setInput).not.toHaveBeenCalledWith('radio:seq', 1);
+  });
+});
+
+/** M14.7 (screen 38c): a micro:bit project whose program uses radio, without micro:bit 2: its place beside micro:bit 1
+ *  with Add micro:bit 2; a message sent is drawn as heard by nobody, and the card's list says why. */
+describe('M14.7 micro:bit 2\'s place, with Add micro:bit 2', () => {
+  const SENDER = 'from microbit import *\nimport radio\nradio.on()\nwhile True:\n    if button_a.was_pressed():\n        radio.send("hello")\n    sleep(20)\n';
+  async function opened(files: Record<string, string>) {
+    const runs: Started[] = [];
+    const start: StartRun = (req, events) => {
+      const r = { ...req, events, setInput: vi.fn(), stop: vi.fn() };
+      runs.push(r);
+      return { stop: r.stop, setInput: r.setInput, close: vi.fn(), type: vi.fn() };
+    };
+    const d: ProjectDoc = { project: { ...newProject('microbit-v2').project, title: 'Communication' }, files };
+    const api = fakeApi({ open: vi.fn(async () => ({ ok: true as const, path: '/s/c.mlab', name: 'Communication', doc: d })) });
+    render(<App api={api} width={1440} startRun={start} audio={() => null} />);
+    await newProjectFromStart('New micro:bit project');
+    fireEvent.click(screen.getByRole('button', { name: 'Project menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open a project…' }));
+    await waitFor(() => expect(screen.getByRole('group', { name: 'Project' })).toHaveTextContent('Communication'));
+    const svg = () => screen.getByRole('application', { name: 'Circuit canvas' });
+    const place = () => svg().querySelector('[data-microbit-place]');
+    const add = () => within(svg()).queryByRole('button', { name: 'Add micro:bit 2' });
+    return { runs, svg, place, add };
+  }
+
+  it('drawn beside micro:bit 1 when a program uses radio: it says micro:bit 2 would run microbit2.py', async () => {
+    const s = await opened({ 'main.py': SENDER, 'microbit2.py': 'mine' });
+    expect(s.place()).toHaveTextContent(/No micro:bit to hear it.*main\.py sends by radio.*it runs microbit2\.py/);
+    expect(s.add()).toBeInTheDocument();
+  });
+
+  it('not for a program without radio', async () => {
+    const s = await opened({ 'main.py': 'print(1)\n' });
+    expect(s.place()).toBeNull();
+  });
+
+  it('Add micro:bit 2: micro:bit 2 in its place running the microbit2.py there, kept as it was; one undo brings the place back', async () => {
+    const s = await opened({ 'main.py': SENDER, 'microbit2.py': 'mine' });
+    fireEvent.click(s.add()!);
+    expect(within(s.svg()).getByRole('img', { name: 'micro:bit 2' })).toBeInTheDocument();
+    expect(s.place()).toBeNull();
+    expect(screen.getByRole('textbox', { name: 'microbit2.py' })).toHaveTextContent('mine');
+    fireEvent.click(within(screen.getByRole('group', { name: 'Undo and redo' })).getByRole('button', { name: 'Undo' }));
+    expect(within(s.svg()).queryByRole('img', { name: 'micro:bit 2' })).toBeNull();
+    expect(s.place()).not.toBeNull();
+  });
+
+  it('running alone: a message sent is drawn as heard by nobody; the card says why, and its Add micro:bit 2 stops the run and adds it', async () => {
+    const s = await opened({ 'main.py': SENDER });
+    fireEvent.click(screen.getByRole('button', { name: /^Run main\.py/ }));
+    act(() => s.runs[0]!.events.onBoard({ pins: {}, radio: [{ hex: '01000168656c6c6f', channel: 7, group: 1 }] }));
+    expect(s.svg().querySelector('[data-radio-flight]')).toHaveAttribute('data-radio-flight', '1 "hello" lost');
+    const card = within(screen.getByRole('group', { name: 'micro:bit inputs' }));
+    expect(card.getByRole('list', { name: 'Radio messages sent' })).toHaveTextContent('"hello"group 1 →nobody: there\'s no micro:bit 2');
+    fireEvent.click(card.getByRole('button', { name: 'Add micro:bit 2' }));
+    expect(s.runs[0]!.stop).toHaveBeenCalled();
+    expect(within(s.svg()).getByRole('img', { name: 'micro:bit 2' })).toBeInTheDocument();
   });
 });
