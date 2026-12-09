@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { VirtualClock } from '../../src/sim/clock';
 import { Control } from '../../src/sim/control';
+import { RADIO_ANY, RADIO_SLOTS, textMessage, writeRadio, type Air, type RadioSettings } from '../../src/sim/radio';
 import { runProject, type RunResult } from '../../src/sim/run';
 import { nodeLoader } from './vm';
 
 /** M7 (the teacher's requests): the micro:bit's radio (modradio.c's calls and errors) — what it sends goes to the
  *  window, what another micro:bit sends waits in its queue — and the accelerometer's postures and moments from the
  *  micro:bit card: face down, freefall, 3g. */
-const SLOTS = ['board:accelx', 'board:accely', 'board:accelz', 'radio:seq', 'radio:len', ...Array.from({ length: 32 }, (_, i) => `radio:${i}`)];
-const run = async (lines: string[], opts: { radioIn?: [number, string][]; control?: Control } = {}): Promise<RunResult> =>
+const SLOTS = ['board:accelx', 'board:accely', 'board:accelz', ...RADIO_SLOTS];
+const run = async (lines: string[], opts: { radioIn?: [number, string | Air][]; control?: Control; onRadioSettings?: (r: RadioSettings) => void } = {}): Promise<RunResult> =>
   runProject(await nodeLoader(), { board: 'microbit-v2', files: { 'main.py': `${lines.join('\n')}\n` }, clock: new VirtualClock(), maxUs: 2e6, ...opts });
 const out = (r: RunResult) => r.output.split('\n').filter((l) => l && !l.startsWith('MicroPython'));
 const hex = (s: string) => [...new TextEncoder().encode(s)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -43,18 +44,81 @@ describe('M7 the micro:bit\'s radio', () => {
 
   it('the window\'s message (the micro:bit card\'s Send): its bytes in the radio slots — lost if the radio is off then', async () => {
     const control = new Control(SLOTS);
-    const send = (text: string, n: number) => {
-      [...new TextEncoder().encode(text)].forEach((b, i) => control.setInput(`radio:${i}`, b));
-      control.setInput('radio:len', text.length);
-      control.setInput('radio:seq', n);
-    };
-    send('early', 1);   // before the program turns its radio on
+    const send = (text: string) => writeRadio((n, v) => control.setInput(n, v), (n) => control.input(control.names.indexOf(n)),
+      { hex: textMessage(text), channel: RADIO_ANY, group: RADIO_ANY });
+    send('early');   // before the program turns its radio on
     let sleeps = 0;
     const r = await runProject(await nodeLoader(), {
-      board: 'microbit-v2', clock: new VirtualClock(), maxUs: 2e6, control, onSleep: () => { if (++sleeps === 1) send('ping', 2); },
+      board: 'microbit-v2', clock: new VirtualClock(), maxUs: 2e6, control, onSleep: () => { if (++sleeps === 1) send('ping'); },
       files: { 'main.py': ['import radio', 'from microbit import sleep', 'radio.on()', 'sleep(10)', 'print(radio.receive())', 'print(radio.receive())', ''].join('\n') },
     });
     expect(out(r)).toEqual(['ping', 'None']);
+  });
+});
+
+/** M14 (F-126): two micro:bits, each its own program — what one sends, with its channel and group, reaches the other
+ *  only on the same channel and group. Here micro:bit 1 runs first and its messages are given to micro:bit 2's run at
+ *  their times (the window carries them while both run). */
+describe('M14 the radio between two micro:bits', () => {
+  const sender = ['import radio', 'from microbit import sleep', 'radio.config(group=1)', 'radio.on()', 'sleep(50)', "radio.send('hello')",
+    "radio.send_bytes(b'\\x05AB')", 'radio.config(channel=9)', "radio.send('far')"];
+  const sent = async () => {
+    const said: [string, number, number][] = [];
+    const r = await runProject(await nodeLoader(), { board: 'microbit-v2', files: { 'main.py': `${sender.join('\n')}\n` }, clock: new VirtualClock(), maxUs: 2e6,
+      onRadio: (hex, channel, group) => said.push([hex, channel, group]) });
+    return { r, said };
+  };
+
+  it('every message sent carries its channel and group, in the result and as it goes', async () => {
+    const { r, said } = await sent();
+    expect(r.error).toBeUndefined();
+    expect(said).toEqual([[`010001${hex('hello')}`, 7, 1], ['054142', 7, 1], [`010001${hex('far')}`, 9, 1]]);
+    expect(r.radio.map(([, h, c, g]) => [h, c, g])).toEqual(said);
+  });
+
+  it('micro:bit 2 on the same group hears "hello" and the bytes, not the message on another channel', async () => {
+    const { r: one } = await sent();
+    const air = one.radio.map(([at, h, channel, group]) => [at, { hex: h, channel, group }] as [number, Air]);
+    const two = await run(['import radio', 'from microbit import sleep', 'radio.config(group=1)', 'radio.on()', 'sleep(300)',
+      'print(radio.receive())', 'print(radio.receive_bytes())', 'print(radio.receive())'], { radioIn: air });
+    expect(out(two)).toEqual(['hello', "b'\\x05AB'", 'None']);
+  });
+
+  it('micro:bit 2 on another group hears nothing', async () => {
+    const { r: one } = await sent();
+    const air = one.radio.map(([at, h, channel, group]) => [at, { hex: h, channel, group }] as [number, Air]);
+    const two = await run(['import radio', 'from microbit import sleep', 'radio.config(group=2)', 'radio.on()', 'sleep(300)', 'print(radio.receive())'], { radioIn: air });
+    expect(out(two)).toEqual(['None']);
+  });
+
+  it('its settings are told as they change: on, the channel and the group', async () => {
+    const told: RadioSettings[] = [];
+    await run(['import radio', 'radio.config(group=4)', 'radio.on()', 'radio.config(channel=12)', 'radio.off()'], { onRadioSettings: (x) => told.push(x) });
+    expect(told).toEqual([{ on: false, channel: 7, group: 4 }, { on: true, channel: 7, group: 4 }, { on: true, channel: 12, group: 4 }, { on: false, channel: 12, group: 4 }]);
+  });
+
+  it('several messages written while it sleeps wait in its queue of 3 (the window\'s ring keeps 4); the 4th is lost', async () => {
+    const control = new Control(SLOTS);
+    const send = (text: string, group: number) => writeRadio((n, v) => control.setInput(n, v), (n) => control.input(control.names.indexOf(n)),
+      { hex: textMessage(text), channel: 7, group });
+    let sleeps = 0;
+    const r = await runProject(await nodeLoader(), {
+      board: 'microbit-v2', clock: new VirtualClock(), maxUs: 2e6, control,
+      onSleep: () => { if (++sleeps === 1) { send('a', 1); send('x', 2); send('b', 1); send('c', 1); send('d', 1); } },
+      files: { 'main.py': ['import radio', 'from microbit import sleep', 'radio.config(group=1)', 'radio.on()', 'sleep(100)', 'print([radio.receive() for _ in range(4)])', ''].join('\n') },
+    });
+    // a and x went out of the ring of 4 before it was read: b, c, d heard (x on group 2 never would be)
+    expect(out(r)).toEqual(["['b', 'c', 'd', None]"]);
+  });
+
+  it('the card\'s message is cut at a whole letter: a long Khmer message is received, not a UnicodeError', async () => {
+    const khmer = 'សួស្តីពិភពលោកទាំងមូល';
+    const m = textMessage(khmer);
+    expect(m.length / 2).toBeLessThanOrEqual(32);
+    const r = await run(['import radio', 'from microbit import sleep', 'radio.on()', 'sleep(200)', 'm = radio.receive()', 'print(m)', `print(${JSON.stringify(khmer)}.startswith(m))`],
+      { radioIn: [[100_000, { hex: m, channel: RADIO_ANY, group: RADIO_ANY }]] });
+    expect(r.error).toBeUndefined();
+    expect(out(r)[1]).toBe('True');
   });
 });
 

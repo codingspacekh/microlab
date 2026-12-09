@@ -5,6 +5,8 @@ import type { PartView } from '../../sim/circuit';
 import { noteName } from '../audio';
 import { Icon, Segmented, Select, Slider, Switch } from '../ui';
 import { TextField } from '../ui/TextField';
+import { RADIO_ANY, textMessage, type Air } from '../../sim/radio';
+import type { RadioNote } from '../app/useRuns';
 import { pixelsOf } from './displays';
 import { UsbPlug } from './drawings';
 
@@ -27,7 +29,7 @@ export const START: Record<string, number> = {
 };
 const KNOB_START = 0.5;
 /** A micro:bit's own inputs as the sim starts them (src/sim/run.ts): 25 °C, a light level of 128, silence. */
-const BOARD_START: Record<string, number> = { 'board:celsius': 25, 'board:light': 128, 'board:sound': 0, 'board:accelx': 0, 'board:accely': 0, 'board:accelz': NaN, 'board:shake': 0, 'radio:seq': 0 };
+const BOARD_START: Record<string, number> = { 'board:celsius': 25, 'board:light': 128, 'board:sound': 0, 'board:accelx': 0, 'board:accely': 0, 'board:accelz': NaN, 'board:shake': 0 };
 /** Pixels of drag from one end of a knob's turn to the other. */
 const KNOB_PX = 150;
 
@@ -352,13 +354,40 @@ const POSES: [string, [number, number, number]][] = [['Face up', [0, 0, -1024]],
 const MOMENTS: [string, [number, number, number]][] = [['Freefall', [0, 0, 0]], ['3g', [0, 0, -3500]], ['6g', [0, 0, -7000]], ['8g', [0, 0, -9000]]];
 
 /** A radio message as the program sent it (hex): a string (after modradio.c's 3-byte header) in quotes, else its bytes. */
+/** One line of the radio list (M14, screen 38): who sent it, what, on which group, and who heard it — or why not. */
+function RadioLine({ note, solo = false }: { note: RadioNote; solo?: boolean }) {
+  const who = solo ? null : note.from === 0 ? <span className="tiny muted">card</span> : <span className={`mbn ${note.from === 1 ? 'one' : 'two'}`} aria-label={`micro:bit ${note.from}`}>{note.from}</span>;
+  const group = note.m.group >= 0 ? `group ${note.m.group}` : 'any group';
+  return (
+    <li>
+      {who}<span className="mono m">{radioText(note.m.hex)}</span><span className="muted">{group} →</span>
+      {note.heard.length
+        ? <>{note.heard.map((h) => <span key={h} className={`mbn ${h === 1 ? 'one' : 'two'}`} aria-label={`micro:bit ${h}`}>{h}</span>)}<span className="muted">heard it</span></>
+        : <span className="muted">nobody: {note.why}</span>}
+    </li>
+  );
+}
+
 export function radioText(hex: string): string {
   const bytes = (hex.match(/../g) ?? []).map((b) => parseInt(b, 16));
   if (hex.startsWith('010001')) return `"${new TextDecoder().decode(new Uint8Array(bytes.slice(3)))}"`;
   return `b'${bytes.map((b) => (b >= 32 && b < 127 ? String.fromCharCode(b) : `\\x${b.toString(16).padStart(2, '0')}`)).join('')}'`;
 }
 
-export function MicrobitCard({ live, onClose, style, radio = [] }: { live: Live; onClose: () => void; style: CSSProperties; radio?: string[] }) {
+/** Two micro:bits (M14, screen 38): which one the card works on, and the radio list of both. */
+export interface CardPair {
+  target: 1 | 2;
+  onTarget: (n: 1 | 2) => void;
+  notes: RadioNote[];
+}
+
+/** One micro:bit sending, nobody to hear it (M14.7, screen 38c): what it sent, heard by nobody, and Add micro:bit 2. */
+export interface CardAlone {
+  notes: RadioNote[];
+  onAdd: () => void;
+}
+
+export function MicrobitCard({ live, onClose, style, radio = [], onRadio, pair, alone }: { live: Live; onClose: () => void; style: CSSProperties; radio?: Air[]; onRadio?: (m: Air) => void; pair?: CardPair; alone?: CardAlone }) {
   const movable = useMovable(true);
   const [message, setMessage] = useState('');
   // the accelerometer's gesture from the dropdown (the teacher's request): a posture stays; a moment (freefall, 3g …)
@@ -400,12 +429,20 @@ export function MicrobitCard({ live, onClose, style, radio = [] }: { live: Live;
     liveRef.current.set('board:accelx', clampMg(((clientX - p.left - half) / half) * G_MG));
     liveRef.current.set('board:accely', clampMg(((clientY - p.top - half) / half) * G_MG));
   };
+  // a click is held at least as long as a finger presses (M14: a quick click let go before the program looked at the
+  // button was never seen — likelier with two micro:bits running)
+  const heldAt = useRef(0);
   const hold = (slots: string[]) => {
     for (const s of slots) liveRef.current.set(s, 1);
+    heldAt.current = performance.now();
     setHeld(slots);
   };
   const release = () => {
-    for (const s of heldRef.current) liveRef.current.set(s, 0);
+    const slots = heldRef.current;
+    const up = () => { for (const s of slots) liveRef.current.set(s, 0); };
+    const left = PRESS_MS - (performance.now() - heldAt.current);
+    if (left > 0) setTimeout(up, left);
+    else up();
     setHeld([]);
   };
 
@@ -442,6 +479,12 @@ export function MicrobitCard({ live, onClose, style, radio = [] }: { live: Live;
         <span className="spacer" />
         <button type="button" className="btn ghost sm icon" aria-label="Close the micro:bit inputs card" title="Close" onClick={onClose}><Icon name="x" size={14} /></button>
       </div>
+      {pair && (
+        <div className="mb-which">
+          <Segmented<'1' | '2'> label="The micro:bit this card works on" hideLabel full value={String(pair.target) as '1' | '2'}
+            options={[{ value: '1', label: 'micro:bit 1' }, { value: '2', label: 'micro:bit 2' }]} onChange={(v) => pair.onTarget(v === '2' ? 2 : 1)} />
+        </div>
+      )}
       <div className="mb-buttons">
         {button('A', ['pressed:board.A'])}
         {button('B', ['pressed:board.B'])}
@@ -479,19 +522,38 @@ export function MicrobitCard({ live, onClose, style, radio = [] }: { live: Live;
           options={[...POSES.map(([name]) => ({ value: name, label: name, hint: 'stays' })), ...MOMENTS.map(([name]) => ({ value: name, label: name, hint: '1 s' }))]} />
       </div>
       <div className="mb-radio" role="group" aria-label="Radio">
-        <div className="small"><Icon name="wire" size={12} /> <b>Radio</b> <span className="tiny muted">· sent by this micro:bit</span></div>
-        <ul className="tiny mono sent" aria-label="Radio messages sent">
-          {radio.length ? radio.map((h, i) => <li key={i}>{radioText(h)}</li>) : <li className="muted">nothing yet</li>}
-        </ul>
+        {pair ? (
+          <>
+            <div className="small"><Icon name="wire" size={12} /> <b>Radio</b> <span className="tiny muted">· both micro:bits</span></div>
+            <ul className="tiny rlog" aria-label="Radio messages">
+              {pair.notes.length ? pair.notes.map((n) => <RadioLine key={n.n} note={n} />) : <li className="muted">nothing yet</li>}
+            </ul>
+          </>
+        ) : (
+          <>
+            <div className="small"><Icon name="wire" size={12} /> <b>Radio</b> <span className="tiny muted">· sent by this micro:bit</span></div>
+            {alone ? (
+              <>
+                <ul className="tiny rlog" aria-label="Radio messages sent">
+                  {alone.notes.length ? alone.notes.map((n) => <RadioLine key={n.n} note={n} solo />) : <li className="muted">nothing yet</li>}
+                </ul>
+                {alone.notes.length > 0 && <button type="button" className="add2 tiny" onClick={alone.onAdd}>Add micro:bit 2</button>}
+              </>
+            ) : (
+              <ul className="tiny mono sent" aria-label="Radio messages sent">
+                {radio.length ? radio.map((m, i) => <li key={i}>{radioText(m.hex)}</li>) : <li className="muted">nothing yet</li>}
+              </ul>
+            )}
+          </>
+        )}
         <form className="row" onSubmit={(e) => {
           e.preventDefault();
-          const bytes = [...new TextEncoder().encode(message)].slice(0, 29);
-          bytes.forEach((b, i) => live.set(`radio:${i}`, b));
-          live.set('radio:len', bytes.length);
-          live.set('radio:seq', live.value('radio:seq') + 1);
+          // as send() sends it, cut at a whole letter (M14: a long Khmer message cut mid-letter broke receive())
+          onRadio?.({ hex: textMessage(message), channel: RADIO_ANY, group: RADIO_ANY });
           setMessage('');
         }}>
-          <TextField label="A message from another micro:bit" hideLabel value={message} onChange={setMessage} placeholder="From another micro:bit…" />
+          <TextField label={pair ? `A message to micro:bit ${pair.target} from a third micro:bit` : 'A message from another micro:bit'} hideLabel value={message} onChange={setMessage}
+            placeholder={pair ? 'From a third micro:bit…' : 'From another micro:bit…'} />
           <button type="submit" className="btn sm" disabled={!message}>Send</button>
         </form>
       </div>

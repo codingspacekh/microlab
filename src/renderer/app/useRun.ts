@@ -5,6 +5,7 @@ import type { ProjectDoc } from '@lib/project';
 import { explain, type Explanation } from '@lib/errors';
 import type { PartView } from '../../sim/circuit';
 import type { RunResult, SimError } from '../../sim/run';
+import { writeRadio, type Air, type RadioSettings } from '../../sim/radio';
 import type { Tone } from '../../sim/worker-core';
 import { startRun as realStart, type RunEvents, type RunHandle } from '../sim-client';
 import { PACK } from './libpack';
@@ -24,7 +25,9 @@ export type ConsoleKind = 'out' | 'sys' | 'err' | 'me' | 'why';
 export interface ConsoleChunk { kind: ConsoleKind; text: string; why?: Explanation }
 /** The board's own outputs while running: pin levels, the micro:bit's display, its speaker's pitch (Hz; M6.2). */
 export interface BoardOutputs {
-  pins: Record<string, number>; display?: string; sound?: number; tone?: Tone; radio?: string[];
+  pins: Record<string, number>; display?: string; sound?: number; tone?: Tone; radio?: Air[];
+  /** The radio's settings as the program last set them (M14). */
+  radioSettings?: RadioSettings;
   /** What the micro:bit says now (1.0.2, speech): SAM's samples; `n` counts them, so the same words said twice are
    *  played twice. */
   speech?: { samples: Uint8Array; rate: number; volume: number; n: number } | null;
@@ -52,17 +55,22 @@ export interface RunState {
 
 /** The console keeps about this much text: a program printing in a loop can't fill the memory. */
 export const CONSOLE_LIMIT = 200_000;
-const IDLE: RunState = { status: 'idle', console: [], parts: {}, board: { pins: {} }, faults: [], burnt: [], plot: emptyPlot() };
+export const IDLE: RunState = { status: 'idle', console: [], parts: {}, board: { pins: {} }, faults: [], burnt: [], plot: emptyPlot() };
 const keyOf = (f: Fault) => `${f.kind}:${f.on}`;
 
-export function useRun(start: StartRun = realStart) {
+/** `onRadio`: each radio message this micro:bit sends, as it is sent (M14: the window gives it to micro:bit 2). */
+export function useRun(start: StartRun = realStart, opts: { onRadio?: (m: Air) => void } = {}) {
   const [state, setState] = useState<RunState>(IDLE);
+  const onRadio = useRef(opts.onRadio);
+  onRadio.current = opts.onRadio;
   // the session: from Run until Stop — the program, then the REPL
   const handle = useRef<RunHandle | null>(null);
   const atRepl = useRef(false);
   const again = useRef<(() => ProjectDoc) | null>(null);
   const typed = useRef('');
   const burnt = useRef<string[]>([]);
+  /** The radio messages written into this run's ring (M14): the card's and the other micro:bit's, one count. */
+  const radioSeq = useRef(0);
   burnt.current = state.burnt;
 
   const add = (chunk: ConsoleChunk) => setState((s) => ({ ...s, console: append(s.console, chunk) }));
@@ -80,6 +88,7 @@ export function useRun(start: StartRun = realStart) {
     // a burnt LED whose part is gone — deleted, or another project's — is forgotten
     const dead = burnt.current.filter((id) => doc.project.parts.some((p) => p.id === id.split(':')[0]));
     const t0 = Date.now();
+    radioSeq.current = 0;
     setState({ ...IDLE, status: 'running', startedAt: t0, console: [{ kind: 'sys', text: greeting }], burnt: dead, plot: emptyPlot() });
     const context = { files: doc.files, board: doc.project.board, libraries: LIBRARIES };
     const session: RunHandle = start({ doc, entry, ...(dead.length ? { burnt: dead } : {}) }, {
@@ -90,8 +99,11 @@ export function useRun(start: StartRun = realStart) {
       },
       onParts: (states) => setState((s) => ({ ...s, parts: { ...s.parts, ...states } })),
       // the radio's messages sent (M7): the last six, as hex
-      onBoard: (b) => setState((s) => ({ ...s, board: { pins: { ...s.board.pins, ...b.pins }, display: b.display ?? s.board.display, sound: b.sound ?? s.board.sound, tone: b.sound !== undefined ? b.tone : s.board.tone,
-        radio: b.radio ? [...(s.board.radio ?? []), ...b.radio].slice(-6) : s.board.radio, state: b.state ?? s.board.state } })),
+      onBoard: (b) => {
+        if (b.radio && handle.current === session) for (const m of b.radio) onRadio.current?.(m);
+        setState((s) => ({ ...s, board: { pins: { ...s.board.pins, ...b.pins }, display: b.display ?? s.board.display, sound: b.sound ?? s.board.sound, tone: b.sound !== undefined ? b.tone : s.board.tone,
+        radio: b.radio ? [...(s.board.radio ?? []), ...b.radio].slice(-6) : s.board.radio, radioSettings: b.radioSettings ?? s.board.radioSettings, state: b.state ?? s.board.state } }));
+      },
       onSpeech: (said) => {
         if (handle.current !== session) return;
         setState((s) => ({ ...s, board: { ...s.board, speech: said ? { ...said, n: (s.board.speech?.n ?? 0) + 1 } : null } }));
@@ -155,6 +167,14 @@ export function useRun(start: StartRun = realStart) {
   }, [stop, state]);
 
   const setInput = useCallback((name: string, value: number) => handle.current?.setInput(name, value), []);
+  /** A radio message for this micro:bit (M7, M14): from the card, or sent by the other micro:bit. Heard by the program
+   *  if its radio is on the message's channel and group. */
+  const hear = useCallback((m: Air) => {
+    const h = handle.current;
+    if (!h || atRepl.current) return;
+    writeRadio((n, v) => h.setInput(n, v), () => radioSeq.current, m);
+    radioSeq.current += 1;
+  }, []);
   /** What the student typed in the console (M9): a line (sent with its Enter), or Ctrl+C ('\x03'). */
   const type = useCallback((text: string) => {
     if (!handle.current) return;
@@ -168,6 +188,8 @@ export function useRun(start: StartRun = realStart) {
     setState((s) => ({ ...s, repl: false, console: append(s.console, { kind: 'sys', text: `\n${why}\n` }) }));
   }, []);
   const clear = useCallback(() => setState((s) => ({ ...s, console: [] })), []);
+  /** A note of the app's in the console (M14: micro:bit 2's file isn't in the project). */
+  const say = useCallback((text: string) => setState((s) => ({ ...s, console: append(s.console, { kind: 'sys', text }) })), []);
   /** The Plotter's Clear: what it drew goes; new numbers start again. */
   const clearPlot = useCallback(() => setState((s) => ({ ...s, plot: emptyPlot() })), []);
   /** Problems' Clear: the faults go until the next run (burnt LEDs stay burnt). */
@@ -192,7 +214,7 @@ export function useRun(start: StartRun = realStart) {
 
   useEffect(() => () => { if (atRepl.current) close(); else handle.current?.stop(); }, []);
 
-  return { state, run, stop, restart, setInput, type, endRepl, clear, clearFaults, clearPlot, replace, reset };
+  return { state, run, stop, restart, setInput, hear, type, endRepl, clear, say, clearFaults, clearPlot, replace, reset };
 }
 
 /** The run's faults in the order they were told, each with the end's numbers (its worst); any not told, after. */
@@ -207,7 +229,7 @@ function ordered(told: Fault[], end: Fault[]): Fault[] {
 const LIBRARIES = PACK.libraries.flatMap((l) => l.builds.flatMap((b) => Object.keys(b.files).filter((f) => f.endsWith('.py')).map((f) => ({ module: f.replace(/\.py$/, '').split('/').pop()!, title: l.title }))));
 
 /** The greeting's file and board, for Restart at the REPL: "… on Pico W (simulated) — running main.py". */
-function entryOf(s: RunState): string {
+export function entryOf(s: RunState): string {
   const text = s.console[0]?.text ?? '';
   return / — running (.+)\n/.exec(text)?.[1] ?? 'main.py';
 }

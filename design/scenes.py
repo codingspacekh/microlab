@@ -512,6 +512,80 @@ def mbit_gpio() -> str:
     return _svg("".join(o), vb="-60 -40 900 1066")
 
 
+ARROW_E = ["00100", "00010", "11111", "00010", "00100"]
+HAPPY = ["00000", "01010", "00000", "10001", "01110"]
+
+
+def _mbtag(x, y, n, file, colour, on=False):
+    """The name tag over a micro:bit (screen 38): its number in a dot of its colour, then the file it runs."""
+    w = 196
+    edge = f' stroke="{colour}" stroke-width="1.6"' if on else ' stroke="#d5d9e0"'
+    return (f'<g class="mbtag"><rect x="{x}" y="{y}" width="{w}" height="30" rx="15" fill="#ffffff"{edge}/>'
+            f'<circle cx="{x + 16}" cy="{y + 15}" r="9" fill="{colour}"/><text x="{x + 16}" y="{y + 19.5}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">{n}</text>'
+            f'<text x="{x + 32}" y="{y + 20}" font-size="13" font-weight="600" fill="#1f2430">micro:bit {n}</text>'
+            f'<text x="{x + 108}" y="{y + 20}" font-size="12" fill="#5d6574" font-family="ui-monospace,monospace">{file}</text></g>')
+
+
+MB1, MB2 = "#2563d9", "#c2410c"   # micro:bit 1 blue, micro:bit 2 orange: their tags, files and console columns
+
+
+def two_mbits(state: str = "run") -> str:
+    """Screen 38: two micro:bits on the canvas, each running its own file. micro:bit 1's A was pressed: it sent
+    'hello' — the radio's waves leave it and the message is drawn on its way, with the group it was sent on;
+    micro:bit 2 (the same group) got it and shows a happy face. Screen 38b (state 'add'): micro:bit 2 just put
+    down, selected, nothing running."""
+    o = []
+    if state == "ghost":
+        return _one_mbit_ghost()
+    run = state == "run"
+    m1, _ = microbit_bare(40, 150, image=ARROW_E if run else None, a_pressed=run)
+    m2, _ = microbit_bare(560, 150, image=HAPPY if run else None)
+    o += [m1, m2]
+    o.append(_mbtag(102, 104, 1, "main.py", MB1))
+    o.append(_mbtag(622, 104, 2, "microbit2.py", MB2, on=not run))
+    if run:
+        # the waves leaving micro:bit 1's right edge, and the ones reaching micro:bit 2
+        for i, r in enumerate((22, 40, 58)):
+            op = 0.85 - i * 0.22
+            o.append(f'<path d="M{372 + r * 0.2} {279 - r} A{r} {r} 0 0 1 {372 + r * 0.2} {279 + r}" fill="none" stroke="{MB1}" stroke-width="3" stroke-linecap="round" opacity="{op}"/>')
+        for i, r in enumerate((22, 40)):
+            o.append(f'<path d="M{548 - r * 0.2} {279 - r} A{r} {r} 0 0 0 {548 - r * 0.2} {279 + r}" fill="none" stroke="{MB1}" stroke-width="3" stroke-linecap="round" opacity="{0.35 + i * 0.2}" stroke-dasharray="5 4"/>')
+        o.append('<g><rect x="402" y="214" width="118" height="44" rx="10" fill="#ffffff" stroke="#2563d9" stroke-width="1.6" filter="url(#lift)"/>'
+                 '<text x="461" y="236" text-anchor="middle" font-size="15" font-weight="700" fill="#1f2430" font-family="ui-monospace,monospace">"hello"</text>'
+                 '<text x="461" y="251" text-anchor="middle" font-size="11" fill="#5d6574">group 1 · channel 7</text></g>')
+        o.append('<text x="460" y="330" text-anchor="middle" font-size="12" fill="#5d6574">1 → 2 · just now</text>')
+    else:
+        o.append('<rect x="544" y="88" width="352" height="336" rx="14" fill="none" stroke="#2563d9" stroke-width="1.6" stroke-dasharray="5 3"/>')
+        # what the radio will reach: a faint arc between them, nothing on it yet
+        o.append('<path d="M380 279 C440 240 480 240 540 279" fill="none" stroke="#9aa3b2" stroke-width="2" stroke-dasharray="3 5"/>'
+                 '<text x="460" y="236" text-anchor="middle" font-size="12" fill="#5d6574">radio</text>')
+    return _svg("".join(o), vb="-10 -330 960 860" if run else "-330 -330 1290 1000")   # run: the inputs card above the boards; add: room on the left for the open parts panel
+
+
+def _one_mbit_ghost() -> str:
+    """Screen 38c: micro:bit 1 alone, running a program that sends by radio (A was pressed): its waves go out and
+    nobody is there. Where micro:bit 2 would go, a dashed place with Add micro:bit 2 — it runs microbit2.py, the file
+    the project already has."""
+    o = []
+    m1, _ = microbit_bare(40, 150, image=ARROW_E, a_pressed=True)
+    o.append(m1)
+    o.append(_mbtag(102, 104, 1, "main.py", MB1))
+    for i, r in enumerate((22, 40, 58)):
+        op = 0.85 - i * 0.22
+        o.append(f'<path d="M{372 + r * 0.2} {279 - r} A{r} {r} 0 0 1 {372 + r * 0.2} {279 + r}" fill="none" stroke="{MB1}" stroke-width="3" stroke-linecap="round" opacity="{op}"/>')
+    o.append('<g><rect x="402" y="214" width="118" height="44" rx="10" fill="#ffffff" stroke="#9aa3b2" stroke-width="1.6" stroke-dasharray="4 3"/>'
+             '<text x="461" y="236" text-anchor="middle" font-size="15" font-weight="700" fill="#1f2430" font-family="ui-monospace,monospace">"hello"</text>'
+             '<text x="461" y="251" text-anchor="middle" font-size="11" fill="#5d6574">nobody heard it</text></g>')
+    # micro:bit 2's place: dashed, the size of a micro:bit, with its button
+    o.append('<rect x="560" y="150" width="320" height="258" rx="18" fill="#f6f8fb" stroke="#9aa3b2" stroke-width="2" stroke-dasharray="8 6"/>')
+    o.append('<text x="720" y="236" text-anchor="middle" font-size="15" font-weight="650" fill="#3b4250">No micro:bit to hear it</text>'
+             '<text x="720" y="258" text-anchor="middle" font-size="12.5" fill="#5d6574">main.py sends by radio</text>')
+    o.append(f'<g><rect x="610" y="282" width="220" height="40" rx="10" fill="{MB2}"/>'
+             '<text x="720" y="307" text-anchor="middle" font-size="14" font-weight="650" fill="#ffffff">+ Add micro:bit 2</text></g>'
+             '<text x="720" y="346" text-anchor="middle" font-size="12" fill="#5d6574">it runs <tspan font-family="ui-monospace,monospace">microbit2.py</tspan></text>')
+    return _svg("".join(o), vb="-10 -330 960 860")
+
+
 def _bus(pins, jobs, y0: float, step: float = 8):
     """Wires from the Pico W's top-row pins up to holes: `jobs` = [(pin, hole, colour)], given from the highest run to
     the lowest — each wire goes up from its pin to its own height below the breadboard, across, and up to its hole."""
@@ -957,7 +1031,7 @@ def repl() -> str:
     return _svg("".join(o), vb="30 270 720 560")
 
 
-SCENES = {"multimeter": multimeter, "wiringcheck": wiring_check, "repl": repl, "uart": uart, "bluetooth": bluetooth, "gps": gps, "uartfaults": uart_faults, "neopixels": neopixels, "neopixelsmb": neopixels_microbit, "neopixelfaults": neopixel_faults, "displays": displays, "digits": digits, "displayfaults": display_faults, "actuators": actuators, "moreoutputs": more_outputs, "outputfaults": output_faults, "mbitalone": mbit_alone, "mbitgpio": mbit_gpio, "bare": bare, "placebb": place_breadboard, "chips": chips, "kit": kit, "kitsheet": kit_sheet, "modules": modules, "greenhouse": greenhouse, "moodlamp": mood_lamp, "gpiobattery": gpio_battery, "batterykinds": battery_kinds, "bootsel": bootsel, "ledstates": led_states, "traffic": traffic, "distance": distance, "heart": heart, "board": board_art, "servohero": servo_hero,
+SCENES = {"multimeter": multimeter, "wiringcheck": wiring_check, "repl": repl, "uart": uart, "bluetooth": bluetooth, "gps": gps, "uartfaults": uart_faults, "neopixels": neopixels, "neopixelsmb": neopixels_microbit, "neopixelfaults": neopixel_faults, "displays": displays, "digits": digits, "displayfaults": display_faults, "actuators": actuators, "moreoutputs": more_outputs, "outputfaults": output_faults, "mbitalone": mbit_alone, "twombits": two_mbits, "mbitgpio": mbit_gpio, "bare": bare, "placebb": place_breadboard, "chips": chips, "kit": kit, "kitsheet": kit_sheet, "modules": modules, "greenhouse": greenhouse, "moodlamp": mood_lamp, "gpiobattery": gpio_battery, "batterykinds": battery_kinds, "bootsel": bootsel, "ledstates": led_states, "traffic": traffic, "distance": distance, "heart": heart, "board": board_art, "servohero": servo_hero,
           "servowiring": servo_wiring, "servopulses": servo_pulses, "plot": plot}
 
 

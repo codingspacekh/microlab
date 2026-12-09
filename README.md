@@ -11,6 +11,8 @@ for students, by CodingSpaceKH.
 - **Program** — the real MicroPython (1.29, its own WebAssembly build) runs your code; the parts answer as the
   circuit says: an LED's current, a sensor's reading, a pin damaged by a short. Errors are explained in plain words,
   with *Go to line*. A console and a REPL, a plotter, 56 examples.
+- **Two micro:bits** — a second micro:bit with its own program; Run starts both, and what one sends by radio
+  the other hears on the same channel and group, drawn on its way.
 - **On the real board** — plugged in, MicroLab names it within 2 s, with no port to choose: **Send to board**,
   its console, its files, installing MicroPython on it.
 - **Python 3** — projects are folders; real Python 3.13 runs them, with `input()`, turtle and tkinter, help while
@@ -41,9 +43,9 @@ A real ESP32 may need its USB driver on Windows (CP210x or CH340); MicroLab's co
 The Start page makes a project or opens one; its recent projects are below.
 
 - **A board project** is one `.mlab` file — the circuit and its files (`main.py`, `lib/`), as on the board — made in
-  `Documents/MicroLab` unless you choose elsewhere. **Run** (F5) runs the open file in the simulator; **Stop**
-  (Shift+F5). **Send to board** copies the files to the real board. **Project menu ▸ Close project** goes back to
-  the Start page.
+  `Documents/MicroLab` unless you choose elsewhere; double-click it to open it in MicroLab. **Run** (F5) runs the
+  open file in the simulator; **Stop** (Shift+F5). **Send to board** copies the files to the real board. **Project
+  menu ▸ Show the project in Finder / Explorer** shows its `.mlab`; **Close project** goes back to the Start page.
 - **A Python project** is a folder you choose; its files are beside the editor. **Run** (F5) runs the file shown;
   its shell comes after it. **Libraries** installs from PyPI or a `.whl` file, into MicroLab's own folder.
 - **Aa** sets the code's size, font and theme (light, dark, High contrast); the status bar sets the app's size.

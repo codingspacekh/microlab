@@ -326,3 +326,43 @@ button.pitem[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .side .cgrip:hover::after, .side .cgrip.dragging::after, .side .cgrip:focus-visible::after { background: var(--accent); opacity: 1; }
 /* the board's side folded away (the teacher, 2026-11-09): the code takes the whole width */
 .ws .side.whole { flex: 1 1 auto; }
+
+/* M14 (screens 38, 38b): micro:bit 1's and micro:bit 2's tags over them */
+.mbtag rect { fill: var(--panel); stroke: var(--line-strong); stroke-width: 1; }
+.mbtag.on rect { stroke: var(--mb2); stroke-width: 1.6; }
+.mbtag.n1 circle { fill: var(--mb1); }
+.mbtag.n2 circle { fill: var(--mb2); }
+.mbtag text { font-family: var(--font); pointer-events: none; }
+.mbtag .num { fill: #fff; font-size: 12px; font-weight: 700; text-anchor: middle; }
+.mbtag .nm { fill: var(--tx-1); font-size: 13px; font-weight: 600; }
+.mbtag .file { fill: var(--tx-2); font-size: 12px; font-family: var(--mono); }
+
+/* M14 (screen 38): the micro:bit card's switch between the two, and the radio list of both */
+.mb-which { margin-bottom: 8px; }
+.rlog { list-style: none; margin: 6px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.rlog li { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; line-height: 1.35; }
+.rlog .m { color: var(--tx-1); }
+/* M14 (screen 38): a radio message on its way between the two micro:bits — it fades as it goes */
+.radio-flight { animation: radio-fade 1.6s ease-out forwards; }
+.radio-flight .wave { fill: none; stroke-width: 3; stroke-linecap: round; }
+.radio-flight .wave.in { stroke-dasharray: 5 4; }
+.radio-flight .bubble { fill: var(--panel); stroke-width: 1.6; }
+.radio-flight text { font-family: var(--font); text-anchor: middle; }
+.radio-flight .msg { font-family: var(--mono); font-size: 15px; font-weight: 700; fill: var(--tx-1); }
+.radio-flight .grp { font-size: 11px; fill: var(--tx-2); }
+@keyframes radio-fade { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .radio-flight { animation: none; } }
+
+/* M14.7 (screen 38c): micro:bit 2's place when a program sends by radio and nobody is there to hear it */
+.mbplace .outline { fill: var(--bg-2, #f6f8fb); stroke: var(--line-strong); stroke-width: 2; stroke-dasharray: 8 6; }
+.mbplace text { font-family: var(--font); text-anchor: middle; pointer-events: none; }
+.mbplace .t1 { fill: var(--tx-1); font-size: 15px; font-weight: 650; }
+.mbplace .t2, .mbplace .t3 { fill: var(--tx-2); font-size: 12.5px; }
+.mbplace .t3 .mono { font-family: var(--mono); }
+.mbplace .add { cursor: pointer; }
+.mbplace .add rect { fill: var(--mb2); }
+.mbplace .add:hover rect, .mbplace .add:focus-visible rect { filter: brightness(1.1); }
+.mbplace .add:focus-visible { outline: none; }
+.mbplace .add:focus-visible rect { stroke: var(--tx-1); stroke-width: 2; }
+.mbplace .add text { fill: #fff; font-size: 14px; font-weight: 650; }
+.mb-radio .add2 { border: 0; background: none; padding: 0; margin: 0 0 6px; font: inherit; color: var(--accent-ink, var(--accent)); font-weight: 600; text-decoration: underline; cursor: pointer; }

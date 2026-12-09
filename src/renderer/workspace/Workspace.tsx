@@ -3,7 +3,8 @@ import type { BoardId } from '@lib/boards';
 import { faultCards, type FaultCard } from '@lib/circuit';
 import { printNames } from '@lib/plot';
 import type { CheckItem } from '@lib/project';
-import { boardData, completeAt, EMPTY_HISTORY, PART_KINDS, record, type History } from '@lib/editor';
+import { addMicrobit, boardData, completeAt, EMPTY_HISTORY, microbitsOf, PART_KINDS, radioAlone, record, usesRadio, type History } from '@lib/editor';
+import { MICROBIT2_FILE } from '@lib/project';
 import { microbitAlone, onGpioBoard, spaceNote, type ProjectDoc } from '@lib/project';
 import { Console, type BoardConsoleView, type ConsoleTab } from '../console/Console';
 import { CodeEditor } from '../editor/CodeEditor';
@@ -16,7 +17,7 @@ import { MenuButton } from '../ui/Menu';
 import { AddLibrary } from './AddLibrary';
 import type { MicrolabApi } from '../app/api';
 import { boardName, boardPicture } from '../app/boards';
-import { BREADBOARD_TYPE, Canvas, GPIO_BOARD_TYPE, type Placing, type Selection } from './Canvas';
+import { BREADBOARD_TYPE, Canvas, GPIO_BOARD_TYPE, MICROBIT2_TYPE, type Placing, type Selection } from './Canvas';
 import { FilesPanel, type FilesAsk } from './FilesPanel';
 import { CheckCard, checkProblem } from './check';
 import type { ProblemItem } from './faults';
@@ -26,6 +27,9 @@ import { learnPageFor } from '@lib/learn';
 import { LEARN } from '../learn/content';
 import { CONSOLE_MAX, CONSOLE_MIN, useBoardConsole } from './useBoardConsole';
 import { useBoardPanel } from './useBoardPanel';
+import type { Air } from '../../sim/radio';
+import { entryOf } from '../app/useRun';
+import type { RadioNote, SecondRun } from '../app/useRuns';
 import './workspace.css';
 
 /**
@@ -55,6 +59,14 @@ export interface WorkspaceProps {
   running: boolean;
   /** A part's live input while running: 'pressed:btn1' → 1 / 0. */
   onInput: (name: string, value: number) => void;
+  /** A radio message to the micro:bit (M7, M14): the card's "from another micro:bit". */
+  onRadio?: (m: Air) => void;
+  /** micro:bit 2 (M14, F-126): its run, when the project has one; whether micro:bit 1's own run goes on; the radio list. */
+  second?: SecondRun;
+  firstRunning?: boolean;
+  radioNotes?: RadioNote[];
+  /** Stop the run (M14.7: Add micro:bit 2 while it runs stops it first). */
+  onStop?: () => void;
   onClearConsole: () => void;
   /** The real board's console (M10.4, screen 16), its tab chosen or not. */
   board?: BoardConsoleView;
@@ -100,7 +112,7 @@ const MOD_KEY = typeof navigator !== 'undefined' && /Mac/.test(navigator.platfor
 const IDLE_RUN: Pick<RunState, 'parts' | 'board'> = { parts: {}, board: { pins: {} } };
 
 export function Workspace({
-  api, width: fixed, doc, onChange, run, running, onInput, onClearConsole, board: realBoard, consoleTab, consoleSplit, onConsoleTab, banner, onType, onSoftReset,
+  api, width: fixed, doc, onChange, run, running, onInput, onRadio, second, firstRunning = running, radioNotes = [], onStop, onClearConsole, board: realBoard, consoleTab, consoleSplit, onConsoleTab, banner, onType, onSoftReset,
   onReplace, onClearFaults, onClearPlot, check, history = EMPTY_HISTORY, onHistory, onUndo, onRedo, file = 'main.py', onFile, runFile = file, onLearn,
 }: WorkspaceProps) {
   const { ref, width } = useWidth(fixed);
@@ -244,6 +256,7 @@ export function Workspace({
   }, [running]);
 
   const project = doc.project;
+  const secondFile = microbitsOf(project)[0]?.file ?? 'microbit2.py';
   // M9 slice 2 (screens 04, 25c): the run's faults as cards — on the canvas, in Problems, in the status bar
   const cards = useMemo<FaultCard[]>(() => {
     let board;
@@ -274,7 +287,7 @@ export function Workspace({
   // what was selected may be gone (an undo, a redo)
   useEffect(() => {
     setSelection((sel) => {
-      const kept = sel.filter((x) => (x.kind === 'board' ? onGpioBoard(project)
+      const kept = sel.filter((x) => (x.kind === 'board' ? onGpioBoard(project) : x.kind === 'microbit' ? microbitsOf(project).some((m) => m.id === x.id)
         : (x.kind === 'part' ? project.parts : x.kind === 'wire' ? project.wires : project.breadboards).some((t) => t.id === x.id)));
       return kept.length === sel.length ? sel : kept;
     });
@@ -296,6 +309,23 @@ export function Workspace({
     recorded.current = p;
     onChange({ ...doc, project: p });
   };
+  /** Another micro:bit (M14, screen 38b): micro:bit 2 and its file — one undo step (the file stays) — and its file opened. */
+  const addSecond = () => {
+    if (running) onStop?.();   // M14.7: from micro:bit 2's place or the card while micro:bit 1 runs alone
+    const next = addMicrobit(doc);
+    if (next === doc) return;
+    merging.current = { ...merging.current, key: '' };
+    keep(record(history, project));
+    recorded.current = next.project;
+    onChange(next);
+    openFile(microbitsOf(next.project)[0]!.file);
+  };
+
+  /** Nobody to hear it (M14.7, screen 38c): the program that sends by radio — main.py first — and the file micro:bit 2
+   *  would run. */
+  const alone = radioAlone(doc)
+    ? { file: MICROBIT2_FILE, sender: ['main.py', ...Object.keys(doc.files).sort()].find((f) => { const c = doc.files[f]; return f.endsWith('.py') && typeof c === 'string' && usesRadio(c); })! }
+    : undefined;
 
   /** Put down from the parts panel: dragged (press), or picked up with Enter (keys). */
   // the parts panel's search (the teacher's request, M7): by name, what it is, its type and its group
@@ -329,7 +359,9 @@ export function Workspace({
       </nav>
       <section className={partsOpen ? 'canvas with-drawer' : 'canvas'} aria-label="Circuit" style={{ '--drawer': `${partsPx}px` } as React.CSSProperties}>
         <Canvas project={project} onChange={(p) => setProject(p)} placing={placing} onPlacing={setPlacing} selection={selection} onSelect={setSelection}
-          running={running} outputs={running || run.ended ? run : IDLE_RUN} onInput={onInput}
+          running={running} outputs={running || run.ended ? run : IDLE_RUN} onInput={onInput} onRadio={onRadio}
+          onAddMicrobit={addSecond} radioNotes={radioNotes} radioAlone={alone}
+          {...(second ? { secondOutputs: second.state.board, onInput2: second.setInput, onRadio2: second.hear } : {})}
           onUndo={onUndo} onRedo={onRedo} onOpenParts={() => setPartsOpen(true)} inset={partsOpen ? partsPx : 0} notice={notice}
           faults={cards} burnt={run.burnt} onReplace={onReplace} canUndo={history.past.length > 0} focus={focus} onLearn={onLearn} />
         {partsOpen && (
@@ -344,18 +376,34 @@ export function Workspace({
           <TextField label="Search the parts" hideLabel icon="search" clearable value={query} onChange={setQuery} placeholder={`Search ${total} parts`} />
         </div>
         <div className="list">
-          {microbitAlone(project) && matches('micro:bit GPIO board 30 pins 5V USB') && (
-            // M6.9 (screen 24): the micro:bit's own group first — its GPIO board, for the pins it has no ring for
-            <div className="pgroup" role="group" aria-label="micro:bit">
-              <div className="gh">micro:bit<span className="n">1</span></div>
-              <button type="button" className={placing?.type === GPIO_BOARD_TYPE ? 'pitem drag' : 'pitem'}
-                title="Click or drag it in: the micro:bit goes into its GPIO board — 30 pins, and 5V from its own micro-USB. The wires stay on the same pins."
-                aria-disabled={running || undefined} {...pick(GPIO_BOARD_TYPE)}>
-                <span className="pic"><PartIcon type={GPIO_BOARD_TYPE} /></span>
-                <span className="nm">GPIO board<small>30 pins · 5V from its USB</small></span>
-              </button>
-            </div>
-          )}
+          {(() => {
+            // M6.9 (screen 24): the micro:bit's own group first — its GPIO board, for the pins it has no ring for;
+            // M14 (screen 38b): another micro:bit, with its own program, to talk to by radio
+            const gpio = microbitAlone(project) && matches('micro:bit GPIO board 30 pins 5V USB');
+            const another = project.board === 'microbit-v2' && !microbitsOf(project).length && matches('micro:bit another second radio its own program');
+            if (!gpio && !another) return null;
+            return (
+              <div className="pgroup" role="group" aria-label="micro:bit">
+                <div className="gh">micro:bit<span className="n">{Number(gpio) + Number(another)}</span></div>
+                {gpio && (
+                  <button type="button" className={placing?.type === GPIO_BOARD_TYPE ? 'pitem drag' : 'pitem'}
+                    title="Click or drag it in: the micro:bit goes into its GPIO board — 30 pins, and 5V from its own micro-USB. The wires stay on the same pins."
+                    aria-disabled={running || undefined} {...pick(GPIO_BOARD_TYPE)}>
+                    <span className="pic"><PartIcon type={GPIO_BOARD_TYPE} /></span>
+                    <span className="nm">GPIO board<small>30 pins · 5V from its USB</small></span>
+                  </button>
+                )}
+                {another && (
+                  <button type="button" className={placing?.type === MICROBIT2_TYPE ? 'pitem drag' : 'pitem'}
+                    title="Click or drag it in: micro:bit 2, with its own program (microbit2.py). The two talk by radio."
+                    aria-disabled={running || undefined} {...pick(MICROBIT2_TYPE)}>
+                    <span className="pic"><img src={boardPicture({ board: 'microbit-v2', gpioBoard: false })} alt="" draggable={false} /></span>
+                    <span className="nm">Another micro:bit<small>its own program · talks by radio</small></span>
+                  </button>
+                )}
+              </div>
+            );
+          })()}
           {(['Basics', 'Sensors', 'Modules', 'Chips', 'Actuators', 'Output modules', 'Communication', 'Displays'] as const).map((group) => {
             const kinds = PART_KINDS.filter((k) => k.group === group && !k.hidden && matches(k.name, k.detail, k.type, group));
             const boards = group === 'Basics' ? BREADBOARDS.filter(([, name, detail]) => matches(name, detail, group)) : [];
@@ -498,7 +546,8 @@ export function Workspace({
         )}
         {con.shown && (
         <div className="sideconsole" style={{ flexBasis: `${Math.round(con.size * 100)}%` }}>
-        <Console chunks={run.console} running={running} entry={runFile} onClear={onClearConsole} board={realBoard} split={consoleSplit}
+        <Console chunks={run.console} running={second ? firstRunning : running} entry={second && run.console.length ? entryOf(run) : runFile} onClear={onClearConsole} board={realBoard} split={consoleSplit}
+          {...(second ? { partner: { chunks: second.state.console, entry: second.state.console.length ? entryOf(second.state) : secondFile, running: second.state.status !== 'idle', repl: !!second.state.repl, onType: (t: string) => second.type(t), onClear: second.clear } } : {})}
           tab={sideTab ?? consoleTab} onTab={(t: ConsoleTab) => { setSideTab(t === 'plot' || t === 'problems' ? t : null); if (t === 'sim' || t === 'board') onConsoleTab?.(t); }}
           {...(run.plot ? { plot: { data: run.plot, names: plotNames, ...(run.startedAt ? { startedAt: run.startedAt } : {}), onClear: () => onClearPlot?.() } } : {})}
           problems={{ cards: problemItems, onShow: show, ...(onReplace ? { onReplace } : {}), onClear: () => onClearFaults?.() }}

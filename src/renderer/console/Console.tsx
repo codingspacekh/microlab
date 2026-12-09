@@ -70,12 +70,25 @@ export interface ConsoleProps {
   complete?: (line: string, pos: number) => Completed | Promise<Completed>;
   /** Run on both at once (M11.8, F-125, screen 37b): the simulator's console and the board's side by side, one tab. */
   split?: boolean;
+  /** micro:bit 2 (M14, F-126, screen 38): its console beside micro:bit 1's — each its own text and its own prompt. */
+  partner?: PartnerConsole;
 }
 
-export function Console({ chunks, running, entry, onClear, board, tab = 'sim', onTab, repl, onType, onSoftReset, onGoTo, complete, problems, plot, name = 'Console', idleText, headExtra, headEnd, split }: ConsoleProps) {
+/** micro:bit 2's console (M14): what it printed, the file it runs, whether it runs or waits at its REPL. */
+export interface PartnerConsole {
+  chunks: ConsoleChunk[];
+  entry: string;
+  running: boolean;
+  repl?: boolean;
+  onType: (text: string) => void;
+  onClear: () => void;
+}
+
+export function Console({ chunks, running, entry, onClear, board, tab = 'sim', onTab, repl, onType, onSoftReset, onGoTo, complete, problems, plot, name = 'Console', idleText, headExtra, headEnd, split, partner }: ConsoleProps) {
   const showProblems = !!problems && tab === 'problems';
   const showPlot = !!plot && tab === 'plot';
-  const sideBySide = !!split && !!board && !showProblems && !showPlot;
+  const twoBits = !!partner && !showProblems && !showPlot;
+  const sideBySide = !!split && !!board && !showProblems && !showPlot && !twoBits;
   const showBoard = !!board && tab === 'board' && !split;
   const count = problems?.cards.length ?? 0;
   const damaged = !!problems?.cards.some((c) => c.severity === 'damage');
@@ -151,6 +164,8 @@ export function Console({ chunks, running, entry, onClear, board, tab = 'sim', o
           ? <button type="button" className="btn ghost sm" onClick={plot.onClear} disabled={plot.data.times.length === 0}>Clear</button>
           : showProblems
           ? <button type="button" className="btn ghost sm" onClick={problems.onClear} disabled={count === 0}>Clear</button>
+          : twoBits
+          ? <button type="button" className="btn ghost sm" onClick={() => { onClear(); partner!.onClear(); }} disabled={chunks.length === 0 && partner!.chunks.length === 0}>Clear</button>
           : sideBySide
           ? <button type="button" className="btn ghost sm" onClick={() => { onClear(); board!.onClear(); }} disabled={simChunks.length === 0 && board!.chunks.length === 0}>Clear</button>
           : <button type="button" className="btn ghost sm" onClick={showBoard ? board.onClear : onClear} disabled={shown.length === 0}>Clear</button>}
@@ -163,6 +178,15 @@ export function Console({ chunks, running, entry, onClear, board, tab = 'sim', o
       ) : showProblems ? (
         <div className="cbody problems-body" role="region" aria-label="Problems in the circuit">
           <ProblemsList cards={problems.cards} onShow={problems.onShow} onReplace={problems.onReplace} />
+        </div>
+      ) : twoBits ? (
+        <div className="csplit">
+          <div className="cpane sim" data-microbit="1">
+            <div className="ch"><span className="mbn one" aria-hidden="true">1</span>micro:bit 1 · {entry}</div>
+            <Log chunks={simChunks} label="Console of micro:bit 1" empty={simEmpty} onGoTo={onGoTo} />
+            {simPrompt}
+          </div>
+          <PartnerPane partner={partner!} onGoTo={onGoTo} />
         </div>
       ) : sideBySide ? (
         <div className="csplit">
@@ -182,6 +206,24 @@ export function Console({ chunks, running, entry, onClear, board, tab = 'sim', o
         empty={showBoard ? `What the ${board.name} prints appears here.` : simEmpty} focusable={showBoard} onGoTo={onGoTo} />
       {showBoard ? <BoardPrompt board={board} live={!!live} /> : simPrompt}
       </>)}
+    </div>
+  );
+}
+
+/** micro:bit 2's side (M14, screen 38): its text and its own prompt — input()'s answers and its REPL go to it. */
+function PartnerPane({ partner, onGoTo }: { partner: PartnerConsole; onGoTo?: (file: string, line: number) => void }) {
+  const typing = partner.running || !!partner.repl;
+  const last = partner.chunks.at(-1);
+  const cut = typing && last?.kind === 'out' && !last.text.endsWith('\n') ? last.text.lastIndexOf('\n') + 1 : -1;
+  const prompt = cut >= 0 ? last!.text.slice(cut) : '';
+  const chunks = cut >= 0 ? [...partner.chunks.slice(0, -1), ...(cut ? [{ ...last!, text: last!.text.slice(0, cut) }] : [])] : partner.chunks;
+  return (
+    <div className="cpane sim" data-microbit="2">
+      <div className="ch"><span className="mbn two" aria-hidden="true">2</span>micro:bit 2 · {partner.entry}</div>
+      <Log chunks={chunks} label="Console of micro:bit 2" empty="What micro:bit 2 prints appears here." onGoTo={onGoTo} />
+      {typing
+        ? <SimPrompt prompt={prompt} atRepl={!!partner.repl} running={partner.running} entry={partner.entry} onType={partner.onType} name="micro:bit 2" />
+        : <div className="prompt"><b>&gt;&gt;&gt;</b><span>Press Run: micro:bit 2 runs {partner.entry}</span></div>}
     </div>
   );
 }
@@ -231,9 +273,11 @@ export function rich(text: string): ReactNode[] {
  * sends the line; ↑ and ↓ go through what was typed; Tab completes a name; Ctrl+C interrupts; Ctrl+D on an empty
  * line at the REPL runs the program again. After a line ending in ":", the next ... line starts indented.
  */
-function SimPrompt({ prompt, atRepl, running, entry, onType, onSoftReset, complete }: {
+function SimPrompt({ prompt, atRepl, running, entry, onType, onSoftReset, complete, name }: {
   prompt: string; atRepl: boolean; running: boolean; entry: string; onType: (text: string) => void; onSoftReset?: () => void;
   complete?: ConsoleProps['complete'];
+  /** Whose prompt, when there are two (M14): "micro:bit 2". */
+  name?: string;
 }) {
   const [line, setLine] = useState('');
   const [history, setHistory] = useState<string[]>([]);
@@ -289,7 +333,7 @@ function SimPrompt({ prompt, atRepl, running, entry, onType, onSoftReset, comple
     }
   };
   // named for where the session is — the program, or its REPL — not for what is printed now (a line that runs prints none)
-  const label = atRepl ? 'Python for the simulated board' : `Type for ${entry}: input() reads it`;
+  const label = (atRepl ? 'Python for the simulated board' : `Type for ${entry}: input() reads it`) + (name ? ` (${name})` : '');
   return (
     <div className="prompt sim" onKeyDown={onKeyDown}>
       {hint && <div className="hint">{hint}</div>}

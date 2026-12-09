@@ -20,6 +20,7 @@ function fakeApi(save: (doc: ProjectDoc, opts: { path?: string; name: string }) 
       recent: vi.fn(async () => []),
       openPath: vi.fn(async () => ({ ok: false as const, message: 'gone' })),
       forget: vi.fn(async () => {}),
+      reveal: vi.fn(async () => {}),
     },
     recovery: { get: vi.fn(async () => null), write: vi.fn(async () => {}), clear: vi.fn(async () => {}) },
     pyfile: { save: vi.fn(async () => ({ ok: false as const, canceled: true as const })) },
@@ -58,6 +59,8 @@ function fakeApi(save: (doc: ProjectDoc, opts: { path?: string; name: string }) 
       zoom: { get: vi.fn(() => 1), set: vi.fn() },
       openWebsite: vi.fn(async () => {}),
       onMenu: vi.fn(() => () => {}),
+      takeOpenFile: vi.fn(async (): Promise<string | null> => null),
+      onOpenFile: vi.fn(() => () => {}),
     },
   } satisfies MicrolabApi;
   return { api, requestClose: () => act(() => closeRequest?.()) };
@@ -187,5 +190,15 @@ describe('M4.6 "Save your changes?" before a project is closed', () => {
     fireEvent.click(screen.getByRole('button', { name: "Don't save" }));
     await waitFor(() => expect(f.api.app.close).toHaveBeenCalledTimes(2));
     expect(f.api.recovery.clear).toHaveBeenCalled();
+  });
+});
+
+describe('the teacher (2026-12-09): Show the project in Explorer / Finder, as a Python project has', () => {
+  it('the Project menu shows the project\'s .mlab (main.py and lib/ are inside it)', async () => {
+    const f = await setup();
+    const show = /^Show the project in (Finder|Explorer)$/;
+    fireEvent.click(screen.getByRole('button', { name: 'Project menu' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: show }));
+    expect(f.api.project.reveal).toHaveBeenCalledWith('/u/Documents/MicroLab/Test project.mlab');
   });
 });

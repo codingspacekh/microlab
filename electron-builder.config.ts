@@ -36,6 +36,9 @@ export function configFor(env: Record<string, string | undefined>, version: stri
     files: ['out/**/*', 'package.json'],
     // serialport ships N-API binaries for every platform: nothing to rebuild for Electron (and a Mac can't for Windows)
     npmRebuild: false,
+    // A .mlab double-clicked opens in MicroLab (the teacher, 2026-12-09; src/main/open-file.ts): the Windows installer
+    // writes it for the student alone (as MicroLab is installed); a Mac reads it from the app.
+    fileAssociations: [{ ext: 'mlab', name: 'MicroLab project', description: 'MicroLab project', role: 'Editor' }],
     extraResources: [
       // the update address (none: updates are off), written by scripts/package.ts
       { from: 'build-info/updates.json', to: 'updates.json' },

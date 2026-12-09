@@ -94,7 +94,9 @@ describe('M6.9 the GPIO board added (screen 24b)', () => {
     const inspector = screen.getByRole('complementary', { name: 'Inspector' });
     expect(inspector).toHaveTextContent(/micro:bit GPIO board/);
     expect(s.svg().querySelector('[data-selected-board]')).not.toBeNull();
-    expect(microbitGroup()).toBeNull();   // it is in use
+    // it is in use: the group keeps only Another micro:bit (M14)
+    expect(within(microbitGroup()!).queryByRole('button', { name: /^GPIO board/ })).toBeNull();
+    expect(within(microbitGroup()!).getByRole('button', { name: /^Another micro:bit/ })).toBeInTheDocument();
     expect(s.svg().querySelector('[data-usb="in"]')).not.toBeNull();
   });
 

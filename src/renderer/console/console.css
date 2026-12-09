@@ -90,3 +90,4 @@
 .chead .ctab.joint .tl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cpane .prompt { min-width: 0; }
 .cpane .prompt > span:not(.spacer) { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+

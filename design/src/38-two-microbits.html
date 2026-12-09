@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>38 Two micro:bits by radio</title>
+{{include:head}}
+<style>
+.inputs .slider { grid-template-columns: 58px 1fr 40px; }
+.n1, .n2 { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; flex: none; }
+.n1 { background: #2563d9; } .n2 { background: #c2410c; }
+.ftabs a .n1, .ftabs a .n2 { margin-left: 4px; }
+.csplit .ch .n1, .csplit .ch .n2 { margin-right: 2px; }
+.rlog { list-style: none; margin: 6px 0 8px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.rlog li { display: flex; align-items: center; gap: 6px; font-size: 11.5px; }
+.rlog .m { font-family: var(--mono); }
+</style>
+</head>
+<body>
+<!--@PROJECT: Radio hello-->
+<!--@PROJECT_SUB: 2 micro:bits · saved just now-->
+<!--@BOARD: BBC micro:bit V2 × 2-->
+<!--@BOARD_PIC: {{part:microbit:bp}}-->
+<!--@RUNBOX: <div class="runbox"><span class="timer"><span class="dot"></span>Running 00:12 <span class="where">· 2 micro:bits</span></span><button class="btn stop">{{i:stop:s14}} Stop</button><button class="btn icon" title="Restart both">{{i:restart}}</button></div>-->
+<!--@FILES: <a>{{i:file:s14}} main.py<span class="n1">1</span></a><a class="on">{{i:file:s14}} microbit2.py<span class="n2">2</span></a>-->
+<!--@EDITOR: {{code:radio2:cur=10}}-->
+<!--@COUNTS: 2 micro:bits · 0 parts · 0 wires-->
+<!--@CTABS: <a class="on">{{i:term:s14}} Console</a><a>{{i:plot:s14}} Plotter</a><a>{{i:warn:s14}} Problems</a>-->
+<!--@CONSOLE: <div class="csplit"><div><div class="ch"><span class="n1">1</span>micro:bit 1 · main.py</div><div class="cbody"><span class="sys">MicroPython v2.1.2 on micro:bit V2 (simulated)</span>
+sent hello
+</div></div><div><div class="ch"><span class="n2">2</span>micro:bit 2 · microbit2.py</div><div class="cbody"><span class="sys">MicroPython v2.1.2 on micro:bit V2 (simulated)</span>
+got hello
+</div></div></div><div class="prompt"><b style="color:var(--run)">{{i:play:s12}}</b><span>Running both — what you type goes to micro:bit 2's input() (the file open)</span></div>-->
+<!--@STATUS: <span class="st" style="color:var(--run)"><span class="dot" style="background:var(--run)"></span>Running at real speed · 2 micro:bits</span><span class="row" style="gap:5px">{{i:mic:s12}} Sound on (from the laptop)</span>-->
+<p class="frame-label"><b>38 · Two micro:bits talking by radio</b> (the teacher's choice, option B, 2026-11-18) — a micro:bit project can have a <b>second micro:bit</b>, each with <b>its own program</b>: micro:bit 1 runs <code>main.py</code>, micro:bit 2 runs <code>microbit2.py</code> (its tag says so; the file tabs carry the same number and colour). <b>Run</b> starts both together, whichever file is open; Stop and Restart act on both. Each has its own display, buttons, speaker and sensors: its buttons are clicked on its picture, and the <i>micro:bit inputs</i> card works on the one chosen at its top (or the one last clicked). What one sends with <code>radio.send()</code> reaches the other <b>only when they are on the same channel and group</b>, as real micro:bits: the waves and the message show it on its way. The card's <b>Radio</b> list says who sent what, and who heard it — or why not ("micro:bit 2 is on group 2"). The console shows the two side by side; an error stops only the micro:bit whose program it is in, the other runs on</p>
+<div class="frame">
+  {{include:topbar}}
+  <div class="ws">
+    {{include:parts-panel}}
+    <div class="canvas">
+      <div class="stage">{{scene:twombits:run}}
+      <div class="float inputs" style="right:14px;top:14px;width:250px">
+        <div class="ih">{{i:cpu:s14}} micro:bit inputs</div>
+        <div class="seg" style="width:100%;margin-bottom:8px"><span class="on" style="flex:1;justify-content:center;gap:5px"><b class="n1">1</b>micro:bit 1</span><span style="flex:1;justify-content:center;gap:5px"><b class="n2">2</b>micro:bit 2</span></div>
+        <div class="row" style="gap:5px;flex-wrap:wrap">
+          <span class="btn sm" style="background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink)">A</span><span class="btn sm">B</span><span class="btn sm">A+B</span><span class="btn sm">{{i:touch:s12}} Logo</span>
+        </div>
+        <div style="border-top:1px solid var(--line);margin-top:10px;padding-top:8px">
+          <div class="small">{{i:wire:s12}} <b>Radio</b> <span class="tiny muted">· both micro:bits</span></div>
+          <ul class="rlog">
+            <li><span class="n1">1</span><span class="m">"hello"</span><span class="tiny muted">group 1 →</span><span class="n2">2</span><span class="tiny muted">heard it</span></li>
+            <li><span class="n1">1</span><span class="m">"hello"</span><span class="tiny muted">group 1 →</span><span class="n2">2</span><span class="tiny muted">heard it</span></li>
+            <li><span class="n2">2</span><span class="m">"hi"</span><span class="tiny muted">group 2 → nobody: micro:bit 1 is on group 1</span></li>
+          </ul>
+          <div class="row" style="gap:6px"><span class="field" style="height:28px;flex:1"><span class="ph">From a third micro:bit…</span></span><span class="btn sm" style="opacity:.55">Send</span></div>
+        </div>
+        <div class="slider"><span>{{i:sun:s12}} Light</span><span class="track"><i style="width:50%"></i><b style="left:50%"></b></span><span class="v">128</span></div>
+        <div class="slider"><span>{{i:therm:s12}} Temp</span><span class="track"><i style="width:48%"></i><b style="left:48%"></b></span><span class="v">25 °C</span></div>
+      </div>
+      </div>
+      {{include:ctools}}
+    </div>
+    {{include:side}}
+  </div>
+  {{include:statusbar}}
+</div>
+</body></html>

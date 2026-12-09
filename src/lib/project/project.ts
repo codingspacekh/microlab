@@ -36,6 +36,9 @@ export const projectSchema = z.object({
   /** The micro:bit is in its GPIO board (M6.9, screens 24, 24b). Only false is written: a new micro:bit project is the
    *  micro:bit alone, wired at its five rings; not set, it is in its GPIO board, as every project before M6.9. */
   gpioBoard: z.boolean().optional(),
+  /** M14 (F-126, screens 38, 38b): the micro:bits beside the project's own, each running its own file — only the
+   *  micro:bit's projects, one at most (micro:bit 2). Not set: the project's micro:bit alone, as before M14. */
+  microbits: z.array(z.object({ id: z.string(), file: z.string() })).max(1).optional(),
   /** Where the board and each breadboard are on the canvas (M4.3), in drawing units (16 = 0.1 in); parts and wires
    *  are placed by their holes and pins. A project without it gets the default layout (lib/editor). */
   view: z.object({
@@ -45,6 +48,8 @@ export const projectSchema = z.object({
     /** Where each part that lies beside the breadboard is (M7: a motor, a pump, an L298N, a stepper). */
     // M7: where each part beside the breadboard lies, and its quarter turns clockwise (slice 2: a display turned)
     parts: z.record(z.string(), z.object({ x: z.number(), y: z.number(), turns: z.number().int().min(1).max(3).optional() })).optional(),
+    /** Where each other micro:bit is (M14): its top-left corner. */
+    microbits: z.record(z.string(), xy).optional(),
   }).optional(),
 });
 

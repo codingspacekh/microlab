@@ -72,4 +72,16 @@ describe('M12 Rev 12 (F-105, screen 31h): the code font, chosen from a list', ()
     await setup(api);
     await waitFor(() => expect(screen.getByRole('region', { name: 'Code' }).style.getPropertyValue('--mono')).toMatch(/^"Fira Code Variable"/));
   });
+  it('the teacher (2026-12-09): no ligatures in any code font — >=, <=, != stay two characters, as typed', async () => {
+    const s = await setup();
+    const fonts = ['JetBrains Mono', 'Fira Code', 'Cascadia Code'];
+    for (const name of fonts) {
+      s.open();
+      fireEvent.click(within(s.pop()).getByRole('combobox', { name: 'Code font' }));
+      fireEvent.click(within(screen.getByRole('listbox')).getByRole('option', { name }));
+      expect(s.code().style.fontVariantLigatures).toBe('none');
+      expect(s.code().style.fontFeatureSettings).toBe('"liga" 0, "calt" 0');
+      fireEvent.keyDown(s.pop(), { key: 'Escape' });
+    }
+  });
 });

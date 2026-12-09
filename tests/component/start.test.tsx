@@ -137,3 +137,33 @@ describe('M4.2 the project menu in the workspace', () => {
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });
+
+describe('the teacher (2026-12-09): a .mlab double-clicked opens in MicroLab', () => {
+  const blink = { ok: true as const, path: '/u/Blink.mlab', name: 'Blink', doc: newProject('microbit-v2') };
+
+  it('MicroLab started by it: the project is open, not the Start page', async () => {
+    const api = sharedApi({ openPath: vi.fn(async () => blink) });
+    api.app.takeOpenFile = vi.fn(async (): Promise<string | null> => '/u/Blink.mlab');
+    render(<App api={api} width={1440} />);
+    expect(await within(await screen.findByRole('group', { name: 'Project' })).findByText('Blink')).toBeInTheDocument();
+    expect(api.project.openPath).toHaveBeenCalledWith('/u/Blink.mlab');
+    expect(screen.queryByRole('heading', { name: 'Start something new' })).not.toBeInTheDocument();
+  });
+
+  it('MicroLab already open: told one is waiting, it opens it; a file that can\'t be opened says why', async () => {
+    let waiting: string | null = null;
+    let tell = () => {};
+    const api = sharedApi({ openPath: vi.fn(async (path: string) => (path === '/u/Blink.mlab' ? blink : { ok: false as const, message: '“Gone.mlab” isn\'t there any more.' })) });
+    api.app.takeOpenFile = vi.fn(async () => { const p = waiting; waiting = null; return p; });
+    api.app.onOpenFile = vi.fn((h: () => void) => { tell = h; return () => {}; });
+    render(<App api={api} width={1440} />);
+    await newProjectFromStart('New Pico W project');
+    waiting = '/u/Gone.mlab';
+    await act(async () => tell());
+    expect(await screen.findByText('“Gone.mlab” isn\'t there any more.')).toBeInTheDocument();
+    waiting = '/u/Blink.mlab';
+    await act(async () => tell());
+    expect(await within(projectBar()).findByText('Blink')).toBeInTheDocument();
+    expect(projectBar()).toHaveTextContent('BBC micro:bit V2');
+  });
+});

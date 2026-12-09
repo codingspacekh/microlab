@@ -336,6 +336,45 @@ while True:
     oled.show()
     print(d)
     time.sleep(0.2)''',
+    # screen 38 (option B, 2026-11-18): two micro:bits, each with its own program, talking by radio
+    "radio1": '''from microbit import *
+import radio
+
+radio.config(group=1)   # the same group as micro:bit 2
+radio.on()
+
+while True:
+    if button_a.was_pressed():
+        radio.send('hello')
+        display.show(Image.ARROW_E)
+        print('sent hello')
+    sleep(20)''',
+    "radio2": '''from microbit import *
+import radio
+
+radio.config(group=1)   # the same group as micro:bit 1
+radio.on()
+
+while True:
+    message = radio.receive()
+    if message:
+        print('got', message)
+        display.show(Image.HAPPY)
+        sleep(1000)
+        display.clear()
+    sleep(20)''',
+    "radio2new": '''# micro:bit 2's own program: it listens for micro:bit 1
+from microbit import *
+import radio
+
+radio.config(group=1)
+radio.on()
+
+while True:
+    message = radio.receive()
+    if message:
+        display.scroll(message)
+    sleep(20)''',
     "heart": '''from microbit import *
 import music
 
@@ -661,6 +700,8 @@ PARTS = [
 
 
 MICROBIT_PARTS = [("micro:bit", [("gpioboard", "GPIO board", "30 pins · 5V from its USB")])]
+MICROBIT_PARTS_RADIO = [("micro:bit", [("gpioboard", "GPIO board", "30 pins · 5V from its USB"),
+                                    ("microbit", "Another micro:bit", "its own program · talks by radio")])]   # screen 38b
 
 
 def parts(hover: str = "", drag: str = "", board: str = "", opened: str = "") -> str:
@@ -668,7 +709,8 @@ def parts(hover: str = "", drag: str = "", board: str = "", opened: str = "") ->
     open, '+'-separated (the others folded to their heading, as the student left them); all open if not set."""
     out = []
     keep = set(opened.split("+")) if opened else None
-    for group, items in (MICROBIT_PARTS if board == "microbit" else []) + PARTS:
+    mine = {"microbit": MICROBIT_PARTS, "microbit2": MICROBIT_PARTS_RADIO}.get(board, [])
+    for group, items in mine + PARTS:
         folded = keep is not None and group not in keep
         out.append(f'<div class="pgroup"><div class="gh">{icon("chevr" if folded else "chevd", "s12")} {group}<span class="n">{len(items)}</span></div>')
         if folded:

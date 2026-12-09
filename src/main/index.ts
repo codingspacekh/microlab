@@ -22,6 +22,7 @@ import { Assistant, findAssist, findTools, type Place } from './python3/assist';
 import { installLibrary, listLibraries, lookUp, removeLibrary } from './python3/libraries';
 import { Recent, Recovery } from './recent';
 import { menuTemplate, WEBSITE, type MenuAction } from './menu';
+import { mlabIn, OpenWaiting } from './open-file';
 import { selfCheck } from './self-check';
 import { autoUpdaterOf, setUpUpdates } from './update-setup';
 import type { Updates } from './updates';
@@ -144,6 +145,33 @@ async function runSelfCheck(report: string): Promise<void> {
 /** The app icon while developing (build/icon.png, made by `npm run icon`). */
 const DEV_ICON = join(app.getAppPath(), 'build', 'icon.png');
 
+// A .mlab double-clicked (src/main/open-file.ts): kept until the window takes it — on start, or when told.
+const firstWindow = () => BrowserWindow.getAllWindows()[0];
+const toFrontNow = () => {
+  const win = firstWindow();
+  if (!win) return;
+  if (win.isMinimized()) win.restore();
+  win.show();
+  win.focus();
+};
+const waiting = new OpenWaiting(() => firstWindow()?.webContents.send('app:open-file'));
+// One MicroLab: a second one (Windows: a .mlab double-clicked while MicroLab is open) hands its file to this one and
+// goes. The installed app only: the dev app runs beside it, and each test has its own.
+if (app.isPackaged && !HIDDEN && !app.requestSingleInstanceLock()) app.exit(0);
+app.on('second-instance', (_e, argv) => {
+  toFrontNow();
+  waiting.offer(mlabIn(argv, existsSync));
+});
+// a Mac: sent for the file MicroLab is opened with (even before it is ready) and for each one after
+app.on('open-file', (e, path) => {
+  e.preventDefault();
+  waiting.offer(path);
+  if (!app.isReady()) return;
+  if (firstWindow()) toFrontNow();
+  else createWindow();   // the window takes it as it starts
+});
+waiting.offer(mlabIn(process.argv, existsSync));
+
 app.whenReady().then(() => {
   // the app menu (M11, Rev 13): About MicroLab and Check for Updates… for the window in front; the View menu's zoom
   const toFront = (action: MenuAction) => (BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0])?.webContents.send('app:menu', action);
@@ -165,6 +193,10 @@ app.whenReady().then(() => {
   ipcMain.handle('project:recent', () => recent.list());
   ipcMain.handle('project:open-path', (_e, path: string) => opened(path));
   ipcMain.handle('project:forget', (_e, path: string) => recent.forget(path));
+  // Show the project in Explorer / Finder: a board project is its .mlab, so only a .mlab that is there is shown
+  ipcMain.handle('project:reveal', (_e, path: string) => {
+    if (typeof path === 'string' && path.toLowerCase().endsWith('.mlab') && existsSync(path)) shell.showItemInFolder(path);
+  });
   ipcMain.handle('recovery:get', () => recovery.get());
   ipcMain.handle('recovery:write', (_e, doc: ProjectDoc, about: { name: string; path?: string }) => recovery.write(doc, about));
   ipcMain.handle('recovery:clear', () => recovery.clear());
@@ -499,6 +531,7 @@ app.whenReady().then(() => {
   // About MicroLab (F-108): the website, only that address; the bundled Python's version, asked once
   ipcMain.handle('app:website', () => shell.openExternal(WEBSITE));
   // About ▸ Licences (N-11): the list, read without the internet; null while developing before `npm run licences`
+  ipcMain.handle('app:take-open-file', () => waiting.take());
   ipcMain.handle('app:licences', async () => { try { return await readFile(licencesFile(), 'utf8'); } catch { return null; } });
   let pyVersion: Promise<string | null> | undefined;
   ipcMain.handle('py:version', () => (pyVersion ??= new Promise((done) => {

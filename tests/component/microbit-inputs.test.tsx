@@ -28,21 +28,33 @@ describe('M6.6 the micro:bit inputs card (screen 06)', () => {
     expect(screen.queryByRole('group', { name: 'micro:bit inputs' })).toBeNull();
   });
 
-  it('A, B and the logo are held to press; A+B presses both', async () => {
+  it('A, B and the logo are held to press; A+B presses both; a quick click is held as long as a finger presses (M14)', async () => {
     const s = await setup();
-    const card = screen.getByRole('group', { name: 'micro:bit inputs' });
-    fireEvent.mouseDown(within(card).getByRole('button', { name: 'A' }));
-    expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 1);
-    fireEvent.mouseUp(window);
-    expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 0);
-    fireEvent.mouseDown(within(card).getByRole('button', { name: 'A+B' }));
-    expect(s.input()).toHaveBeenCalledWith('pressed:board.A', 1);
-    expect(s.input()).toHaveBeenLastCalledWith('pressed:board.B', 1);
-    fireEvent.mouseUp(window);
-    fireEvent.mouseDown(within(card).getByRole('button', { name: 'Logo' }));
-    expect(s.input()).toHaveBeenLastCalledWith('touch:LOGO', 1);
-    fireEvent.mouseUp(window);
-    expect(s.input()).toHaveBeenLastCalledWith('touch:LOGO', 0);
+    vi.useFakeTimers();
+    try {
+      const card = screen.getByRole('group', { name: 'micro:bit inputs' });
+      fireEvent.mouseDown(within(card).getByRole('button', { name: 'A' }));
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 1);
+      fireEvent.mouseUp(window);
+      // let go at once: still pressed until 200 ms have passed, so the program sees it
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 1);
+      act(() => { vi.advanceTimersByTime(200); });
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.A', 0);
+      fireEvent.mouseDown(within(card).getByRole('button', { name: 'A+B' }));
+      expect(s.input()).toHaveBeenCalledWith('pressed:board.A', 1);
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.B', 1);
+      act(() => { vi.advanceTimersByTime(300); });
+      fireEvent.mouseUp(window);
+      // held longer than that: let go at once
+      expect(s.input()).toHaveBeenLastCalledWith('pressed:board.B', 0);
+      fireEvent.mouseDown(within(card).getByRole('button', { name: 'Logo' }));
+      expect(s.input()).toHaveBeenLastCalledWith('touch:LOGO', 1);
+      fireEvent.mouseUp(window);
+      act(() => { vi.advanceTimersByTime(200); });
+      expect(s.input()).toHaveBeenLastCalledWith('touch:LOGO', 0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('the tilt pad: the dot dragged to the right edge is x 1024; arrows tilt it; Shake shakes it', async () => {
@@ -111,14 +123,13 @@ describe('M7 the micro:bit card\'s gestures and radio (the teacher\'s requests)'
     const s = await setup();
     const radio = within(screen.getByRole('group', { name: 'Radio' }));
     expect(radio.getByRole('list', { name: 'Radio messages sent' })).toHaveTextContent('nothing yet');
-    act(() => s.events().onBoard({ pins: {}, radio: ['01000168656c6c6f', '0541'] }));
+    act(() => s.events().onBoard({ pins: {}, radio: [{ hex: '01000168656c6c6f', channel: 7, group: 0 }, { hex: '0541', channel: 7, group: 0 }] }));
     expect(radio.getAllByRole('listitem').map((l) => l.textContent)).toEqual(['"hello"', "b'\\x05A'"]);
     fireEvent.change(radio.getByRole('textbox', { name: 'A message from another micro:bit' }), { target: { value: 'hi' } });
     fireEvent.click(radio.getByRole('button', { name: 'Send' }));
-    expect(s.input()).toHaveBeenCalledWith('radio:0', 104);
-    expect(s.input()).toHaveBeenCalledWith('radio:1', 105);
-    expect(s.input()).toHaveBeenCalledWith('radio:len', 2);
-    expect(s.input()).toHaveBeenLastCalledWith('radio:seq', 1);
+    // as send() sends it — modradio.c's header, then the text — heard on any channel and group (M14's ring, slot 0)
+    expect(s.input().mock.calls.filter(([n]) => String(n).startsWith('radio:')).map(([n, v]) => `${n}=${v}`)).toEqual([
+      'radio:0:0=1', 'radio:0:1=0', 'radio:0:2=1', 'radio:0:3=104', 'radio:0:4=105', 'radio:0:len=5', 'radio:0:ch=-1', 'radio:0:grp=-1', 'radio:seq=1']);
   });
 });
 

@@ -18,7 +18,10 @@ export interface SendToBoardProps {
   files: ProjectDoc['files'];
   /** A send under way (from the click until its result). */
   busy: boolean;
-  onSend: (id: string, req: SendRequest) => void;
+  /** `from`: the file sent as main.py (M14: micro:bit 2's program); not set, main.py itself. */
+  onSend: (id: string, req: SendRequest, from?: string) => void;
+  /** micro:bit 2's file (M14, F-126, screen 38b): the menu sends it to the micro:bit plugged in as its main.py. */
+  second?: string;
   /** The file Run runs (the open file). */
   entry: string;
   onRunFile: (id: string) => void;
@@ -34,8 +37,10 @@ export function size(n: number): string {
 
 const bytesOf = (v: string | Uint8Array) => (typeof v === 'string' ? new TextEncoder().encode(v).length : v.length);
 
-export function SendToBoard({ detection, project, chosen, files, busy, onSend, entry, onRunFile, onOpenConsole, onBoardFiles, onHelp }: SendToBoardProps) {
-  const [asking, setAsking] = useState(false);
+export function SendToBoard({ detection, project, chosen, files, busy, onSend, second, entry, onRunFile, onOpenConsole, onBoardFiles, onHelp }: SendToBoardProps) {
+  // the dialog: main.py as it is, or micro:bit 2's file sent as main.py (M14)
+  const [asking, setAsking] = useState<false | 'main' | 'second'>(false);
+  const from = asking === 'second' && second && second in files ? second : undefined;
   const state = chipState(detection, project, chosen);
   const sending = busy || state.kind === 'sending';
   const why = state.kind === 'none' ? 'Plug a board in to send to it'
@@ -45,19 +50,20 @@ export function SendToBoard({ detection, project, chosen, files, busy, onSend, e
   return (
     <>
       <span className="sendsplit">
-        <button type="button" className="btn" disabled={!!why || sending} title={why} onClick={() => setAsking(true)}>
+        <button type="button" className="btn" disabled={!!why || sending} title={why} onClick={() => setAsking('main')}>
           <Icon name="usb" /> {sending ? 'Sending…' : 'Send to board'}
         </button>
         <MenuButton label="More ways to send" className="split" alignRight disabled={!!why || sending} items={[
-          { label: 'Send to board and run…', icon: 'send', description: 'Copies the files that changed. The board runs main.py now, and every time it starts.', onSelect: () => setAsking(true) },
+          { label: second ? 'Send main.py — micro:bit 1' : 'Send to board and run…', icon: 'send', description: second ? "micro:bit 1's program, to the micro:bit plugged in: it runs main.py now, and every time it starts." : 'Copies the files that changed. The board runs main.py now, and every time it starts.', onSelect: () => setAsking('main') },
+          ...(second ? [{ label: `Send ${second} as main.py — micro:bit 2`, icon: 'send', description: "micro:bit 2's program — plug in the other micro:bit first. It runs it now, and every time it starts.", onSelect: () => setAsking('second' as const) }] : []),
           { label: `Run ${entry} on the board`, icon: 'play', description: `Runs the file in the editor there now, without saving it as main.py — as Thonny does. The board's own program is unchanged.`, onSelect: () => { if ('board' in state) onRunFile(state.board.id); } },
           { label: "Open the board's console", icon: 'term', description: 'Shows what the board prints; Ctrl+C stops its program and gives its >>> prompt.', onSelect: () => { if ('board' in state) onOpenConsole(state.board.id); } },
           { label: 'Board files…', icon: 'folder', description: "See and copy the board's files, beside this project's.", onSelect: () => { if ('board' in state) onBoardFiles(state.board.id); } },
         ]} />
       </span>
       {asking && 'board' in state && (
-        <SendDialog detection={detection} project={project} first={state.board.id} files={files}
-          onCancel={() => setAsking(false)} onSend={(id, req) => { setAsking(false); onSend(id, req); }}
+        <SendDialog detection={detection} project={project} first={state.board.id} files={from ? { ...files, 'main.py': files[from]! } : files} mainFrom={from}
+          onCancel={() => setAsking(false)} onSend={(id, req) => { setAsking(false); if (from) onSend(id, req, from); else onSend(id, req); }}
           onHelp={() => { setAsking(false); onHelp(); }} />
       )}
     </>
@@ -69,12 +75,14 @@ interface SendDialogProps {
   project: BoardId;
   first: string;
   files: ProjectDoc['files'];
+  /** The project's file that goes as main.py (M14: micro:bit 2's program). */
+  mainFrom?: string | undefined;
   onCancel: () => void;
   onSend: (id: string, req: SendRequest) => void;
   onHelp: () => void;
 }
 
-function SendDialog({ detection, project, first, files, onCancel, onSend, onHelp }: SendDialogProps) {
+function SendDialog({ detection, project, first, files, mainFrom, onCancel, onSend, onHelp }: SendDialogProps) {
   const [id, setId] = useState(first);
   const [run, setRun] = useState(true);
   const [keep, setKeep] = useState(true);
@@ -100,7 +108,7 @@ function SendDialog({ detection, project, first, files, onCancel, onSend, onHelp
   };
 
   return (
-    <Dialog title="Send to a real board" role="dialog" width={620} icon={<Icon name="usb" size={20} />} onCancel={onCancel}
+    <Dialog title={mainFrom ? `Send ${mainFrom} to a real micro:bit` : 'Send to a real board'} role="dialog" width={620} icon={<Icon name="usb" size={20} />} onCancel={onCancel}
       note={run ? <><Icon name="restart" size={14} /> The board restarts after copying</> : undefined}
       actions={[
         { label: 'Cancel', onClick: onCancel },
@@ -116,7 +124,7 @@ function SendDialog({ detection, project, first, files, onCancel, onSend, onHelp
             <tbody>
               {paths.map((p) => (
                 <tr key={p}>
-                  <td className="mono">{p}</td>
+                  <td className="mono">{p === 'main.py' && mainFrom ? mainFrom : p}</td>
                   <td><span className="mono">/{p}</span>{p === 'main.py' && <span className="tiny muted"> the board runs it when it starts</span>}</td>
                   <td className="num">{size(bytesOf(files[p]!))}</td>
                 </tr>

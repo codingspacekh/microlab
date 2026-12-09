@@ -160,7 +160,8 @@ export function rotateBoard(project: Project): Project {
   const scene = sceneOf(project);
   const view = scene.view;
   const turns = ((view.boardTurns ?? 0) + 1) % 4;
-  const rest = { board: view.board, breadboards: view.breadboards, ...(view.parts ? { parts: view.parts } : {}) };
+  const rest = { ...view };   // micro:bit 2's place (M14) and the parts' stay
+  delete rest.boardTurns;
   const turned = { ...project, view: turns ? { ...rest, boardTurns: turns } : rest };
   const before = boardBox(scene);
   const after = boardBox(sceneOf(turned));

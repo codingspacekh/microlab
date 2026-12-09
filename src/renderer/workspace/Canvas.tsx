@@ -5,19 +5,22 @@ import {
   legsCentre, moveBoard, moveBreadboard, moveParts, nearestPoint, panBy, partKind, PITCH, pointAt, rotateParts, sceneOf,
   putInGpioBoard, RING_LABELS, setUsb, snapPart, snapToGrid, usedPoints, zoomAt, ZOOM, type Art, type Box, type Legs, type Point, type Scene,
   boardAt, boardBox, freeBox, freeTurn, isFree, kindTerminals, rotateBoard, setPartProp, terminalsOf,
+  MICROBIT2, MICROBIT_ALONE_ART, microbitBox, microbitPlace, microbitsOf, moveMicrobit, removeMicrobit,
 } from '@lib/editor';
 import { meterReading, probePlace, type BreadboardSize, type FaultCard } from '@lib/circuit';
 import type { BoardId } from '@lib/boards';
 import { legName, microbitAlone, toCircuit, type Project } from '@lib/project';
 import { boardName, boardPicture } from '../app/boards';
 import type { PartView } from '../../sim/circuit';
+import type { Air } from '../../sim/radio';
+import type { RadioNote } from '../app/useRuns';
 import { GpsCard, PhoneCard, TerminalCard } from './serial-cards';
 import type { BoardOutputs } from '../app/useRun';
 import { Icon } from '../ui/Icon';
 import { batteryBox, KIT, type KitLook, BoardLed, Breadboard, Defs, MicrobitDisplay, PartDrawing, partTurns, polyline, Wire } from './drawings';
 import type { DisplayLook } from './displays';
 import { noteName } from '../audio';
-import { InputsCard, MicrobitCard, PartTip, SLIDER_PARTS, UsbSocket, UsbTip, useLive } from './live';
+import { InputsCard, MicrobitCard, PartTip, radioText, SLIDER_PARTS, UsbSocket, UsbTip, useLive } from './live';
 import { psuJumpers, type ActLook } from './actuators';
 import { FaultCardView, FaultNote } from './faults';
 import { learnPageFor } from '@lib/learn';
@@ -82,6 +85,10 @@ function and(items: string[]): string {
 
 /** The micro:bit's GPIO board in the parts panel (M6.9): placed, it doesn't go on the canvas — the micro:bit goes into it. */
 export const GPIO_BOARD_TYPE = 'gpio-board';
+/** M14 (screen 38b): Another micro:bit, from the parts panel's micro:bit group — clicked or dragged in, never carried. */
+export const MICROBIT2_TYPE = 'microbit-2';
+/** Put down at once, wherever the press ends: the GPIO board, micro:bit 2. */
+const atOnce = (type: string) => type === GPIO_BOARD_TYPE || type === MICROBIT2_TYPE;
 
 const MOD = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
@@ -92,9 +99,10 @@ export type Placing = (
 ) & { /** Quarter turns clockwise, R while placing (M5.1). */ turns?: number };
 
 /** 'board' is the micro:bit's GPIO board (M6.9), id 'board': the other boards have nothing to set. */
-export type Selection = { kind: 'part' | 'wire' | 'breadboard' | 'board'; id: string };
-/** Alone in the selection: a breadboard, the GPIO board — not added to with shift-click or a box. */
-const alone = (x: Selection) => x.kind === 'breadboard' || x.kind === 'board';
+/** M14: 'microbit' is micro:bit 2 (id 'mb2'). */
+export type Selection = { kind: 'part' | 'wire' | 'breadboard' | 'board' | 'microbit'; id: string };
+/** Alone in the selection: a breadboard, the GPIO board, micro:bit 2 — not added to with shift-click or a box. */
+const alone = (x: Selection) => x.kind === 'breadboard' || x.kind === 'board' || x.kind === 'microbit';
 
 /** A breadboard from the parts panel is placed like a part (M6.8): its "type" is 'breadboard:mini' and so on. */
 export const BREADBOARD_TYPE = 'breadboard:';
@@ -106,6 +114,7 @@ type Gesture =
   | { kind: 'pan'; last: { x: number; y: number } }   // screen pixels
   | { kind: 'bend'; wire: string; index: number; insert: boolean; start: Point; at: Point }
   | { kind: 'board'; start: Point; at: Point }
+  | { kind: 'microbit'; id: string; start: Point; at: Point }
   | { kind: 'breadboard'; id: string; start: Point; at: Point }
   | { kind: 'wire'; from: string; via: Point[]; start: Point; at: Point; mode: 'press' | 'click' };
 
@@ -125,6 +134,19 @@ export interface CanvasProps {
   /** What the run shows: each part's state, the board's own outputs. */
   outputs?: { parts: Record<string, PartView>; board: BoardOutputs };
   onInput?: (name: string, value: number) => void;
+  /** A radio message to the micro:bit (M7, M14): the card's "from another micro:bit". */
+  onRadio?: (m: Air) => void;
+  /** Another micro:bit (M14, screen 38b): micro:bit 2 and its file added to the project. */
+  onAddMicrobit?: () => void;
+  /** micro:bit 2's own outputs while it runs (M14): its display and speaker. */
+  secondOutputs?: BoardOutputs;
+  /** micro:bit 2's inputs and radio from the card (M14), and the radio list of both. */
+  onInput2?: (name: string, value: number) => void;
+  onRadio2?: (m: Air) => void;
+  radioNotes?: RadioNote[];
+  /** Nobody to hear it (M14.7, screen 38c): a program uses radio and there's no micro:bit 2 — its place is drawn beside
+   *  micro:bit 1 with Add micro:bit 2, which runs `radioAlone.file`. */
+  radioAlone?: { file: string; sender: string } | undefined;
   /** Open the parts panel (M6.8: the Start building card's Add parts). */
   onOpenParts?: () => void;
   /** Screen pixels at the left covered by the open parts panel (M6.8): the drawing is fitted beside it. */
@@ -148,13 +170,16 @@ export interface CanvasProps {
 
 /** `box` fitted into the part of a `w` × `h` canvas right of `inset` px, as a viewBox for the whole canvas; just
  *  `box` when the canvas has no size yet (jsdom) or no room is covered. */
-function fitBeside(box: Box, w: number, h: number, inset: number): Box {
-  if (!inset || w <= inset || h <= 0) return box;
-  const s = Math.min((w - inset) / box.w, h / box.h);
+function fitBeside(box: Box, w: number, h: number, inset: number, right = 0): Box {
+  if ((!inset && !right) || w <= inset + right || h <= 0) return box;
+  const s = Math.min((w - inset - right) / box.w, h / box.h);
   const vw = w / s;
   const vh = h / s;
-  return { x: box.x - inset / s - ((w - inset) / s - box.w) / 2, y: box.y - (vh - box.h) / 2, w: vw, h: vh };
+  return { x: box.x - inset / s - ((w - inset - right) / s - box.w) / 2, y: box.y - (vh - box.h) / 2, w: vw, h: vh };
 }
+
+/** Screen pixels at the right the micro:bit card covers while two micro:bits run (M14): both are fitted left of it. */
+const CARD_PX = 300;
 
 const MOVED = 4;   // a smaller drag is a click
 const PALETTE = ['green', 'yellow', 'blue', 'orange', 'purple'];
@@ -162,17 +187,24 @@ const PALETTE = ['green', 'yellow', 'blue', 'orange', 'purple'];
 const NO_OUTPUTS = { parts: {}, board: { pins: {} } };
 
 export function Canvas({
-  project, onChange, placing, onPlacing, selection, onSelect, running = false, outputs = NO_OUTPUTS, onInput,
+  project, onChange, placing, onPlacing, selection, onSelect, running = false, outputs = NO_OUTPUTS, onInput, onRadio, onAddMicrobit, secondOutputs, onInput2, onRadio2, radioNotes = [], radioAlone,
   onUndo, onRedo, onOpenParts, inset = 0, notice, faults = [], burnt = [], onReplace, canUndo = false, focus, onLearn,
 }: CanvasProps) {
   const svg = useRef<SVGSVGElement>(null);
   const [pressed, setPressed] = useState<string | null>(null);
   const live = useLive(running, onInput);
+  // M14 (screen 38): micro:bit 2's own inputs, and the micro:bit the card works on — the one chosen, or clicked last
+  const live2 = useLive(running, onInput2);
+  const [target, setTarget] = useState<1 | 2>(1);
+  useEffect(() => { if (running) setTarget(1); }, [running]);
+  const paired = microbitsOf(project).length > 0 && !!onInput2;
   /** What is hovered that says something: an LED or RGB LED while running, the GPIO board's micro-USB ('usb'). */
   const [tipOf, setTipOf] = useState<string | null>(null);
   /** The Inputs card (screen 18): open when a run starts, closed with its ×, opened again by clicking a sensor on it. */
   const [inputsOpen, setInputsOpen] = useState(false);
   const [boardOpen, setBoardOpen] = useState(false);
+  /** The micro:bit card is over the canvas's right while two micro:bits run (M14): fitted beside it. */
+  const cardOver = useRef(false);
   const [startCard, setStartCard] = useState(true);
   useEffect(() => {
     const t = setTimeout(() => setStartCard(false), START_CARD_MS);
@@ -186,13 +218,33 @@ export function Canvas({
   const [info, setInfo] = useState<string | null>(null);
   useEffect(() => { if (notice) { setProblem(null); setInfo(notice.text); } }, [notice]);
   // fitted again when a breadboard changes size, and when the micro:bit goes into its GPIO board or out (M6.9)
-  const sizes = `${project.breadboards.map((b) => b.size).join()}|${microbitAlone(project)}`;
-  const [viewBox, setViewBox] = useState<Box>(() => fitBox(sceneOf(project)));
+  // … and when micro:bit 2 comes or goes (M14)
+  // … and when micro:bit 2's place comes or goes (M14.7)
+  const ghost = !!radioAlone && !!onAddMicrobit && !microbitsOf(project).length;
+  const sizes = `${project.breadboards.map((b) => b.size).join()}|${microbitAlone(project)}|${microbitsOf(project).length}|${ghost}`;
+  /** The whole drawing, with micro:bit 2's place when it is drawn (M14.7). */
+  const whole = (p: Project) => {
+    const sc = sceneOf(p);
+    const b = fitBox(sc);
+    if (!ghost) return b;
+    const g = microbitPlace(sc);
+    const x1 = Math.max(b.x + b.w, g.x + g.w + PLACE_PAD);
+    const y1 = Math.max(b.y + b.h, g.y + g.h + PLACE_PAD);
+    return { x: b.x, y: b.y, w: x1 - b.x, h: y1 - b.y };
+  };
+  const [viewBox, setViewBox] = useState<Box>(() => whole(project));
   /** The drawing fitted to what can be seen of the canvas (beside the parts panel when it is open). */
   const fitted = (p: Project) => {
     const r = svg.current?.getBoundingClientRect();
-    return fitBeside(fitBox(sceneOf(p)), r?.width ?? 0, r?.height ?? 0, inset);
+    return fitBeside(whole(p), r?.width ?? 0, r?.height ?? 0, inset, cardOver.current ? CARD_PX : 0);
   };
+  // M14: two micro:bits running with the card open — both fitted left of it, so neither is under it
+  const over = running && (paired || ghost) && boardOpen;
+  useEffect(() => {
+    if (cardOver.current === over) return;
+    cardOver.current = over;
+    if (over) setViewBox(fitted(project));
+  }, [over]);
   const sized = useRef(sizes);
   useEffect(() => {
     if (sized.current === sizes) return;
@@ -401,6 +453,13 @@ export function Canvas({
   /** Put the part with its legs' middle at `at`; false (and why) if it can't go there. A breadboard goes under the
    *  board (the first) or where it is dropped; a part dropped while there is no breadboard brings one with it. */
   const drop = (proj: Project, type: string, at: Point | undefined, turns = 0, select = true): boolean => {
+    if (type === MICROBIT2_TYPE) {
+      if (microbitsOf(proj).length || !onAddMicrobit) return false;
+      say(null);
+      onAddMicrobit();
+      onSelect([{ kind: 'microbit', id: MICROBIT2 }]);
+      return true;
+    }
     if (type === GPIO_BOARD_TYPE) {
       const next = putInGpioBoard(proj);
       if (next === proj) return false;
@@ -473,6 +532,8 @@ export function Canvas({
       onSelect([...r.parts.map((id) => ({ kind: 'part' as const, id })), ...r.wires.map((id) => ({ kind: 'wire' as const, id }))]);
     },
     remove(proj: Project, sel: Selection[]) {
+      const mb = sel.find((x) => x.kind === 'microbit');
+      if (mb) { say(null); onChange(removeMicrobit(proj, mb.id)); onSelect([]); return; }   // M14: its file stays
       const c = chosen(sel);
       if (!c.parts.length && !c.wires.length) return;
       say(null);
@@ -512,6 +573,7 @@ export function Canvas({
       return;
     }
     const select = (): Selection[] => (g.kind === 'board' ? [{ kind: 'board', id: 'board' }] : g.kind === 'breadboard' ? [{ kind: 'breadboard', id: g.id }]
+      : g.kind === 'microbit' ? [{ kind: 'microbit', id: g.id }]
       : g.ids.length > 1 && !still ? g.ids.map((id) => ({ kind: 'part' as const, id })) : [{ kind: 'part', id: g.id }]);
     if (still) { say(null); onSelect(select()); return; }
     const p = previewOf(proj, g);
@@ -554,7 +616,7 @@ export function Canvas({
   useEffect(() => {
     if (placing?.how !== 'keys' || placeAt) return;
     // a breadboard, the GPIO board, or the first part (it brings a breadboard): put down at once, where they go first
-    if (breadboardSize(placing.type) || placing.type === GPIO_BOARD_TYPE || isFree(placing.type) || !project.breadboards.length) { drop(project, placing.type, undefined, placing.turns); endPlacing(); return; }
+    if (breadboardSize(placing.type) || atOnce(placing.type) || isFree(placing.type) || !project.breadboards.length) { drop(project, placing.type, undefined, placing.turns); endPlacing(); return; }
     const legs = freeSpot(sceneOf(project), placing.type);
     if (!legs) { say(MESSAGES.full); endPlacing(); return; }
     const pts = Object.values(legs).map((ref) => pointAt(sceneOf(project), ref)!);
@@ -577,7 +639,7 @@ export function Canvas({
       if (held) { onInput?.(`pressed:${held}`, 0); setPressed(null); return; }
       if (p?.how === 'press') {
         // the GPIO board is clicked or dragged in, never carried: the micro:bit goes into it wherever it is let go
-        if (p.type === GPIO_BOARD_TYPE) { drop(proj, p.type, undefined); endPlacing(); return; }
+        if (atOnce(p.type)) { drop(proj, p.type, undefined); endPlacing(); return; }
         if (Math.hypot(e.clientX - p.start.x, e.clientY - p.start.y) < MOVED && !inside(e)) {
           onPlacing({ type: p.type, how: 'carry', turns: p.turns });   // a click on the panel: the part follows the mouse
           return;
@@ -641,7 +703,7 @@ export function Canvas({
         setGesture({ ...g, via: g.via.slice(0, -1) });
         return;
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && !g && !p && s.some((x) => !alone(x))) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && !g && !p && s.some((x) => !alone(x) || x.kind === 'microbit')) {
         e.preventDefault();
         commands.remove(proj, s);
       }
@@ -836,7 +898,7 @@ export function Canvas({
           y={scene.view.board.y}
           width={art.width}
           height={art.height}
-          onMouseDown={begin((at) => ({ kind: 'board', start: at, at }))}
+          onMouseDown={running ? () => setTarget(1) : begin((at) => ({ kind: 'board', start: at, at }))}
         />
         {art.usb && (
           <UsbSocket at={{ x: scene.view.board.x + art.usb.socket[0], y: scene.view.board.y + art.usb.socket[1] }} plugged={project.usb !== false}
@@ -850,6 +912,29 @@ export function Canvas({
           const b = boardBox(scene);
           return <rect className="sel" data-selected-board="" x={b.x - 5} y={b.y - 5} width={b.w + 10} height={b.h + 10} rx={12} />;
         })()}
+        {/* M14 (screens 38, 38b): micro:bit 2 beside micro:bit 1, each with its tag — its number and the file it runs */}
+        {microbitsOf(shown).map((m) => {
+          const b = microbitBox(scene, m.id);
+          if (!b) return null;
+          const one = boardBox(scene);
+          const on = isOn('microbit', m.id);
+          return (
+            <g key={m.id} data-microbit={m.id}>
+              <MicrobitTag x={one.x + one.w / 2} y={one.y - 14} n={1} file="main.py" />
+              <MicrobitTag x={b.x + b.w / 2} y={b.y - 14} n={2} file={m.file} on={on} />
+              <image role="img" aria-label="micro:bit 2" className="board alone" href={boardPicture({ board: 'microbit-v2', gpioBoard: false })}
+                x={b.x} y={b.y} width={b.w} height={b.h}
+                onMouseDown={running ? () => { setTarget(2); setBoardOpen(true); } : begin((at) => ({ kind: 'microbit', id: m.id, start: at, at }))} />
+              <BoardOutputsLayer boardId="microbit-v2" art={MICROBIT_ALONE_ART} at={b} pins={{}} display={running ? secondOutputs?.display : undefined} led={0}
+                speaker={running ? secondOutputs?.sound ?? 0 : 0} wave={secondOutputs?.tone?.wave} />
+              {on && <rect className="sel" data-selected-microbit={m.id} x={b.x - 5} y={b.y - 5} width={b.w + 10} height={b.h + 10} rx={12} />}
+            </g>
+          );
+        })}
+        {ghost && radioAlone && onAddMicrobit && (
+          <MicrobitPlace box={microbitPlace(scene)} file={radioAlone.file} sender={radioAlone.sender} running={running} onAdd={onAddMicrobit} />
+        )}
+        {running && (paired || ghost) && <RadioFlight scene={scene} note={radioNotes.at(-1)} />}
         {lit && <Joined scene={scene} strips={lit.strips} points={lit.points} />}
         {shown.wires.filter((w) => !onTerminal(w)).map(drawWire)}
         {!running && selection.length === 1 && selection[0]!.kind === 'wire' && (() => {
@@ -1043,7 +1128,11 @@ export function Canvas({
         const tipLed = tipOf?.includes('#') ? Number(tipOf.split('#')[1]) : undefined;
         return (
           <>
-            {running && boardOpen && project.board === 'microbit-v2' && <MicrobitCard live={live} onClose={() => setBoardOpen(false)} style={{ right: 14, top: 14 }} radio={outputs.board.radio} />}
+            {running && boardOpen && project.board === 'microbit-v2' && (paired
+              ? <MicrobitCard key={target} live={target === 2 ? live2 : live} onClose={() => setBoardOpen(false)} style={{ right: 14, top: 14 }}
+                  onRadio={target === 2 ? onRadio2 : onRadio} pair={{ target, onTarget: setTarget, notes: radioNotes }} />
+              : <MicrobitCard live={live} onClose={() => setBoardOpen(false)} style={{ right: 14, top: 14 }} radio={outputs.board.radio} onRadio={onRadio}
+                  {...(ghost && onAddMicrobit ? { alone: { notes: radioNotes, onAdd: onAddMicrobit } } : {})} />)}
             {/* M7 slice 5: a terminal for each USB-serial adapter, a phone for each Bluetooth module, a GPS's place */}
             {running && project.parts.some((p) => ['usb-serial', 'hc05', 'gps'].includes(p.type)) && (
               <div className="serial-cards">
@@ -1141,6 +1230,89 @@ function BoardOutputsLayer({ boardId, art, at, pins, display, led, speaker = 0, 
       {/* M7 slice 4: what the micro:bit's speaker plays now (it is heard from the laptop) */}
       {boardId === 'microbit-v2' && <g className="speaker" data-hz={Math.round(speaker)} data-wave={speaker ? wave ?? 'square' : ''} />}
     </>
+  );
+}
+
+/** How long a radio message is drawn on its way (M14). */
+const FLIGHT_MS = 1600;
+
+/** A radio message on its way (M14, screen 38): waves leaving the micro:bit that sent it, the message with its group
+ *  and channel between the two, and waves reaching the other if it heard it. Drawn for a moment after each. */
+function RadioFlight({ scene, note }: { scene: Scene; note?: RadioNote }) {
+  const [shown, setShown] = useState<RadioNote | undefined>(undefined);
+  useEffect(() => {
+    if (!note || note.from === 0) return;
+    setShown(note);
+    const t = setTimeout(() => setShown(undefined), FLIGHT_MS);
+    return () => clearTimeout(t);
+  }, [note?.n]);
+  // no micro:bit 2 (M14.7): towards its place, heard by nobody
+  const two = microbitBox(scene, MICROBIT2) ?? (shown?.from === 1 ? microbitPlace(scene) : undefined);
+  if (!shown || shown.from === 0 || !two) return null;
+  const one = boardBox(scene);
+  const [from, to] = shown.from === 1 ? [one, two] : [two, one];
+  const right = from.x + from.w / 2 < to.x + to.w / 2;
+  const sx = right ? from.x + from.w + 6 : from.x - 6;
+  const tx = right ? to.x - 6 : to.x + to.w + 6;
+  const y = from.y + from.h / 2;
+  const ty = to.y + to.h / 2;
+  const arc = (x: number, cy: number, r: number, out: boolean) => {
+    const sweep = out === right ? 1 : 0;
+    return `M ${x} ${cy - r} A ${r} ${r} 0 0 ${sweep} ${x} ${cy + r}`;
+  };
+  const colour = shown.from === 1 ? 'var(--mb1)' : 'var(--mb2)';
+  const mid = { x: (sx + tx) / 2, y: (y + ty) / 2 };
+  const group = shown.m.group >= 0 ? `group ${shown.m.group} · channel ${shown.m.channel}` : 'any group';
+  const text = radioText(shown.m.hex);
+  const w = Math.max(110, 18 + text.length * 8.4);
+  return (
+    <g className="radio-flight" data-radio-flight={`${shown.from} ${text} ${shown.heard.length ? 'heard' : 'lost'}`} pointerEvents="none" key={shown.n}>
+      {[22, 40, 58].map((r, i) => <path key={r} d={arc(sx, y, r, true)} stroke={colour} opacity={0.85 - i * 0.22} className="wave out" />)}
+      {shown.heard.length > 0 && [22, 40].map((r, i) => <path key={r} d={arc(tx, ty, r, false)} stroke={colour} opacity={0.35 + i * 0.2} className="wave in" />)}
+      <g transform={`translate(${mid.x - w / 2} ${mid.y - 34})`}>
+        <rect width={w} height={44} rx={10} stroke={colour} className="bubble" />
+        <text x={w / 2} y={20} className="msg">{text}</text>
+        <text x={w / 2} y={35} className="grp">{shown.heard.length ? group : microbitBox(scene, MICROBIT2) ? `${group} · not heard` : 'nobody heard it'}</text>
+      </g>
+    </g>
+  );
+}
+
+/** Drawing units round micro:bit 2's place when the canvas is fitted (M14.7). */
+const PLACE_PAD = 24;
+
+/** micro:bit 2's place (M14.7, screen 38c): dashed, the size of a micro:bit, beside micro:bit 1 — nobody hears what its
+ *  program sends; Add micro:bit 2 (while it runs: stopped first). */
+function MicrobitPlace({ box, file, sender, running, onAdd }: { box: { x: number; y: number; w: number; h: number }; file: string; sender: string; running: boolean; onAdd: () => void }) {
+  const cx = box.x + box.w / 2;
+  const bw = 220;
+  return (
+    <g className="mbplace" data-microbit-place="">
+      <rect className="outline" x={box.x} y={box.y} width={box.w} height={box.h} rx={18} />
+      <text className="t1" x={cx} y={box.y + 86}>No micro:bit to hear it</text>
+      <text className="t2" x={cx} y={box.y + 108}>{sender} sends by radio</text>
+      <g role="button" tabIndex={0} aria-label="Add micro:bit 2" className="add" onMouseDown={(e) => e.stopPropagation()}
+        onClick={onAdd} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAdd(); } }}>
+        <rect x={cx - bw / 2} y={box.y + 132} width={bw} height={40} rx={10} />
+        <text x={cx} y={box.y + 157}>+ Add micro:bit 2</text>
+      </g>
+      <text className="t3" x={cx} y={box.y + 196}>{running ? 'stops the program, then adds it' : 'it runs '}{!running && <tspan className="mono">{file}</tspan>}</text>
+    </g>
+  );
+}
+
+/** A micro:bit's tag (M14, screen 38): its number in its colour, its name and the file it runs — centred on `x`, its
+ *  bottom at `y`. */
+function MicrobitTag({ x, y, n, file, on = false }: { x: number; y: number; n: 1 | 2; file: string; on?: boolean }) {
+  const w = 122 + file.length * 7.6;
+  return (
+    <g className={`mbtag n${n}${on ? ' on' : ''}`} transform={`translate(${x - w / 2} ${y - 28})`} aria-hidden="true">
+      <rect width={w} height={28} rx={14} />
+      <circle cx={15} cy={14} r={9} />
+      <text className="num" x={15} y={18}>{n}</text>
+      <text className="nm" x={30} y={18.5}>micro:bit {n}</text>
+      <text className="file" x={112} y={18.5}>{file}</text>
+    </g>
   );
 }
 
@@ -1312,6 +1484,10 @@ function previewOf(project: Project, g: Gesture | null): { project: Project; blo
   const dy = g.at.y - g.start.y;
   const scene = sceneOf(project);
   if (g.kind === 'board') return { project: moveBoard(project, { x: scene.view.board.x + dx, y: scene.view.board.y + dy }), blocked: false };
+  if (g.kind === 'microbit') {
+    const b = microbitBox(scene, g.id);
+    return b ? { project: moveMicrobit(project, g.id, { x: b.x + dx, y: b.y + dy }), blocked: false } : { project, blocked: false };
+  }
   if (g.kind === 'breadboard') {
     const at = scene.view.breadboards[g.id]!;
     return { project: moveBreadboard(project, g.id, { x: at.x + dx, y: at.y + dy }), blocked: false };

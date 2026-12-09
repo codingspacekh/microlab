@@ -3,6 +3,7 @@ import { newProject } from '@lib/project';
 import { addPart } from '@lib/editor';
 import { inputSlots, startRun, type WorkerLike } from '../../../src/renderer/sim-client';
 import type { StartMessage, WorkerMessage } from '../../../src/sim/worker-core';
+import { RADIO_SLOTS } from '../../../src/sim/radio';
 
 /** M4.5 F-22: the window's side of a run — the worker started with the project, its messages passed on, Stop. */
 class FakeWorker implements WorkerLike {
@@ -93,7 +94,7 @@ describe('M4.5 starting a run', () => {
   it('M6.6: a micro:bit project has its own inputs too — A, B, the logo, the tilt, a shake, the temperature, the light, the sound', () => {
     expect(inputSlots(newProject('microbit-v2').project)).toEqual([
       'pressed:board.A', 'pressed:board.B', 'touch:LOGO', 'board:accelx', 'board:accely', 'board:accelz', 'board:shake', 'board:celsius', 'board:light', 'board:sound',
-      'radio:seq', 'radio:len', ...Array.from({ length: 32 }, (_, i) => `radio:${i}`),   // M7: z, and another micro:bit's message
+      ...RADIO_SLOTS,   // M7: z, and other micro:bits' messages (M14: a ring of them)
     ]);
   });
 

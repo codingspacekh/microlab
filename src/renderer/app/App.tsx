@@ -31,7 +31,8 @@ import { boardShort, useBoardConsole } from '../board/useBoardConsole';
 import type { BoardId } from '@lib/boards';
 import type { ConsoleAction, SendRequest } from '@lib/repl';
 import { RUN_ON_KEY, boardCopy, kindOf, runOnOf, runPlace, runWhere, type Detection, type FoundBoard, type RunOn } from '@lib/usb';
-import { useRun, type RunState, type StartRun } from './useRun';
+import { IDLE as IDLE_STATE, type RunState, type StartRun } from './useRun';
+import { useRuns } from './useRuns';
 import { useSound } from './useSound';
 import { neopixelCount } from '@lib/circuit/neopixel';
 import type { PartView } from '../../sim/circuit';
@@ -96,8 +97,10 @@ export function App({ api, width, startRun, audio }: AppProps) {
   const [open, setOpen] = useState<OpenProject | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const controls = useHash() === '#controls';
-  const sim = useRun(startRun);
+  // M14 (F-126): the project's board — and micro:bit 2, when the project has one — each with its own sound
+  const sim = useRuns(startRun);
   const sound = useSound(api, sim.state, audio);
+  useSound(api, sim.second?.state ?? IDLE_STATE, audio);
   // real boards on USB (F-55): what the main process sees, the one chosen last
   const [boards, setBoards] = useState<Detection>({ boards: [], drives: [] });
   const [chosen, setChosen] = useState<string | undefined>();
@@ -445,6 +448,22 @@ export function App({ api, width, startRun, audio }: AppProps) {
   guardRef.current = guardAll;
   // closing with the changes given up (Don't save) or saved: no copy is left to offer back
   useEffect(() => api.app.onCloseRequest(() => guardRef.current(() => { void api.recovery.clear().finally(() => api.app.close()); })), [api]);
+
+  // A .mlab double-clicked (the teacher, 2026-12-09; src/main/open-file.ts): opened as a recent project is, the open
+  // project's changes asked about first (a Python project stays open beside it, as with Open a project…)
+  const openDoubleClicked = useRef<(path: string) => void>(() => {});
+  openDoubleClicked.current = (path) => guard(() => void (async () => {
+    const r = await api.project.openPath(path);
+    if (r.ok) show({ doc: r.doc, name: r.name, path: r.path });
+    else if ('message' in r) setNotice(r.message);
+  })());
+  useEffect(() => {
+    let live = true;
+    const take = () => void api.app.takeOpenFile().then((path) => { if (live && path) openDoubleClicked.current(path); });
+    take();
+    const off = api.app.onOpenFile(take);
+    return () => { live = false; off(); };
+  }, [api]);
   useEffect(() => { api.app.setDirty(dirty || pyDirtyTabs.length > 0); }, [api, dirty, pyDirtyTabs.length]);
   useEffect(() => {
     document.title = mode === 'python' && pyProject ? `${pyProject.name}${pyTab ? ` · ${fileName(pyTab)}${pyTab.text !== pyTab.saved ? ' •' : ''}` : ''} — MicroLab`
@@ -516,7 +535,8 @@ export function App({ api, width, startRun, audio }: AppProps) {
   }, [sent]);
   const bc = useBoardConsole(api, boards);
   const nameOf = (id: string) => { const b = boards.boards.find((x) => x.id === id); return b ? boardShort(b, boards) : 'board'; };
-  const send = async (id: string, req: SendRequest) => {
+  /** `from`: the file sent as main.py (M14: micro:bit 2's program, to the other real micro:bit). */
+  const send = async (id: string, req: SendRequest, from?: string) => {
     if (!open) return;
     setNotice(null);
     setSent(null);
@@ -524,7 +544,8 @@ export function App({ api, width, startRun, audio }: AppProps) {
     // the real board runs it now: the simulator stops (screen 16)
     if (req.run && running) sim.stop();
     try {
-      const r = await api.boards.send(id, open.doc.files, req);
+      const files = from && from in open.doc.files ? { ...open.doc.files, 'main.py': open.doc.files[from]! } : open.doc.files;
+      const r = await api.boards.send(id, files, req);
       if (r.ok) {
         const lines = sendMessage(r, req);
         setSent(lines);
@@ -591,7 +612,8 @@ export function App({ api, width, startRun, audio }: AppProps) {
         onChoose={(id) => { setChosen(id); void api.settings.set('board.chosen', id); }} onCheck={(id) => void api.boards.check(id)}
         onHelp={() => setHelping(true)} onInstall={setInstalling} />
       <SendToBoard detection={boards} project={open.doc.project.board as BoardId} chosen={chosen} files={open.doc.files}
-        entry={target} busy={sending} onSend={(id, req) => void send(id, req)}
+        entry={target} busy={sending} onSend={(id, req, from) => void send(id, req, from)}
+        {...(open.doc.project.microbits?.[0] ? { second: open.doc.project.microbits[0].file } : {})}
         onRunFile={(id) => void runOnBoard(id)} onOpenConsole={(id) => void openConsole(id)}
         onBoardFiles={(id) => { if (running) sim.stop(); setFilesOf({ id, name: nameOf(id) }); }}
         onHelp={() => setHelping(true)} />
@@ -605,6 +627,8 @@ export function App({ api, width, startRun, audio }: AppProps) {
     onOpen: () => guard(() => void openFile()),
     onSave: () => void save(),
     onSaveAs: () => void save(true),
+    // as a Python project's (the teacher, 2026-12-09): its .mlab, with main.py and lib/ inside it
+    onShowProject: () => { if (open?.path) void api.project.reveal(open.path); },
   };
 
   const page = controls ? <ControlsPage />
@@ -622,7 +646,8 @@ export function App({ api, width, startRun, audio }: AppProps) {
         onUndo={() => step(undo)} onRedo={() => step(redo)}
         file={open.file ?? 'main.py'} onFile={(p) => setOpen((cur) => (cur ? { ...cur, file: p } : cur))}
         runFile={running ? open.lastRun ?? target : target}
-        run={sim.state} running={running} onInput={sim.setInput} onClearConsole={sim.clear}
+        run={sim.state} running={running} onInput={sim.setInput} onRadio={sim.hear} onClearConsole={sim.clear}
+        second={sim.second} firstRunning={sim.first.status !== 'idle'} radioNotes={sim.radio} onStop={sim.stop}
         onType={sim.type} onSoftReset={() => sim.restart(() => latest.current!.doc)} onLearn={openLearn}
         onReplace={sim.replace} onClearFaults={sim.clearFaults} onClearPlot={sim.clearPlot}
         check={{ items: checkItems, open: !!checking && !running, enabled: checkOn, onEnabled: turnCheck,
@@ -767,6 +792,8 @@ interface TopBarProps {
   onSaveAs: () => void;
   /** Close the project, back to the Start page (the teacher, 2026-11-09). */
   onCloseProject: () => void;
+  /** Show the project's .mlab in Explorer / Finder (the teacher, 2026-12-09). */
+  onShowProject: () => void;
   /** The real board's chip (F-55) and Send to board (F-50). */
   chip: React.ReactNode;
   /** Undo / redo of the circuit (screen 02b), in the workspace. */
@@ -804,7 +831,7 @@ interface RunControls {
 
 const MOD = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
-function TopBar({ mode, onMode, project, dirty, run, chip, edit, onNewProject, onOpen, onSave, onSaveAs, onCloseProject, onOpenAny, py, onAbout, back }: TopBarProps) {
+function TopBar({ mode, onMode, project, dirty, run, chip, edit, onNewProject, onOpen, onSave, onSaveAs, onCloseProject, onShowProject, onOpenAny, py, onAbout, back }: TopBarProps) {
   return (
     <header className="topbar">
       <button type="button" className="brand about-link" aria-label="About MicroLab" title="About MicroLab" onClick={onAbout}><Logo /><b>Micro<span>Lab</span></b></button>
@@ -852,6 +879,7 @@ function TopBar({ mode, onMode, project, dirty, run, chip, edit, onNewProject, o
             { label: 'Open a project…', icon: 'folder', hint: `${MOD}O`, keys: 'Meta+O Control+O', onSelect: onOpen },
             { label: 'Save', icon: 'file', hint: `${MOD}S`, keys: 'Meta+S Control+S', onSelect: onSave },
             { label: 'Save as…', icon: 'copy', hint: MOD === '⌘' ? '⇧⌘S' : 'Ctrl+Shift+S', keys: 'Shift+Meta+S Shift+Control+S', onSelect: onSaveAs },
+            { label: MOD === '⌘' ? 'Show the project in Finder' : 'Show the project in Explorer', icon: 'folder', disabled: !project.path, onSelect: onShowProject },
             { label: 'Close project', icon: 'x', onSelect: onCloseProject },
           ]} />
           <span className="spacer" />
@@ -1002,7 +1030,8 @@ function StatusBar({ api, project, run, board, sound, check }: { api: MicrolabAp
       <span className="r">
         {!!check?.count && <span className="st warn"><Icon name="warn" size={12} /> Wiring check: {check.count} to look at</span>}
         {summary && <span className={hurt ? 'st bad faults' : 'st warn faults'}><Icon name={hurt ? 'alert' : 'warn'} size={12} /> {summary}</span>}
-        <span>{p ? `${BOARD_NAMES[p.board as keyof typeof BOARD_NAMES] ?? p.board}${onGpioBoard(p) ? ' + GPIO board' : ''} + ${count(p.parts.length, 'part')} · ${count(p.wires.length, 'wire')}` : 'MicroLab'}</span>
+        {/* M14 (screen 38): "2 micro:bits" when the project has micro:bit 2 */}
+        <span>{p ? `${p.microbits?.length ? `${p.microbits.length + 1} micro:bits` : BOARD_NAMES[p.board as keyof typeof BOARD_NAMES] ?? p.board}${onGpioBoard(p) ? ' + GPIO board' : ''} + ${count(p.parts.length, 'part')} · ${count(p.wires.length, 'wire')}` : 'MicroLab'}</span>
       </span>
       </div>
       <ZoomControl api={api} />

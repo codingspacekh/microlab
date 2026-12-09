@@ -5,6 +5,7 @@ import { toCircuit, type Project, type ProjectDoc } from '@lib/project';
 import type { PartView } from '../sim/circuit';
 import type { Tone } from '../sim/worker-core';
 import { Control } from '../sim/control';
+import { RADIO_SLOTS, type Air, type RadioSettings } from '../sim/radio';
 import type { RunResult, SimBoard, SimError } from '../sim/run';
 import type { StartMessage, WorkerMessage } from '../sim/worker-core';
 
@@ -25,7 +26,7 @@ export interface RunEvents {
   /** `echo`: what the student typed, as the board echoes it (M9). */
   onOutput: (text: string, echo?: boolean) => void;
   onParts: (states: Record<string, PartView>) => void;
-  onBoard: (outputs: { pins: Record<string, number>; display?: string; sound?: number; tone?: Tone; radio?: string[]; state?: SimState }) => void;
+  onBoard: (outputs: { pins: Record<string, number>; display?: string; sound?: number; tone?: Tone; radio?: Air[]; radioSettings?: RadioSettings; state?: SimState }) => void;
   /** The program ended: by itself, with an error, by Ctrl+C — the REPL follows when `result.repl` — or by Stop. */
   onEnd: (result: RunResult) => void;
   /** An error in a line typed at the REPL (M9). */
@@ -70,8 +71,8 @@ const SLOT: Record<string, string[]> = {
 /** The micro:bit's own inputs (M6.6, screen 06): buttons A and B, the touch logo, its tilt (mg), a shake (a count),
  *  its temperature, light level and sound level. */
 export const MICROBIT_SLOTS = ['pressed:board.A', 'pressed:board.B', 'touch:LOGO', 'board:accelx', 'board:accely', 'board:accelz', 'board:shake', 'board:celsius', 'board:light', 'board:sound',
-  // M7: a message from another micro:bit — its bytes, how many, and a count of the messages sent
-  'radio:seq', 'radio:len', ...Array.from({ length: 32 }, (_, i) => `radio:${i}`)];
+  // M7: messages from another micro:bit (M14: a ring of them, each with its channel and group — src/sim/radio.ts)
+  ...RADIO_SLOTS];
 
 export function inputSlots(project: Project): string[] {
   const own = project.board === 'microbit-v2' ? MICROBIT_SLOTS : [];
@@ -112,7 +113,7 @@ export function startRun(req: { doc: ProjectDoc; entry: string; burnt?: string[]
       else events.onOutput(m.text);
     }
     else if (m.type === 'parts') events.onParts(m.states);
-    else if (m.type === 'board') events.onBoard({ pins: m.pins, ...(m.display !== undefined ? { display: m.display } : {}), ...(m.sound !== undefined ? { sound: m.sound, ...(m.tone ? { tone: m.tone } : {}) } : {}), ...(m.radio ? { radio: m.radio } : {}), ...(m.state ? { state: m.state } : {}) });
+    else if (m.type === 'board') events.onBoard({ pins: m.pins, ...(m.display !== undefined ? { display: m.display } : {}), ...(m.sound !== undefined ? { sound: m.sound, ...(m.tone ? { tone: m.tone } : {}) } : {}), ...(m.radio ? { radio: m.radio } : {}), ...(m.radioSettings ? { radioSettings: m.radioSettings } : {}), ...(m.state ? { state: m.state } : {}) });
     else if (m.type === 'speech') events.onSpeech?.(m.said);
     else if (m.type === 'ended') {
       // M9: the program has ended; the worker goes on with the REPL

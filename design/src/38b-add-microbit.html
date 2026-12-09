@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>38b Another micro:bit</title>
+{{include:head}}
+<style>
+.rail { flex: 0 0 56px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; z-index: 3; }
+.rail .rb { width: 44px; padding: 6px 0 5px; border-radius: 9px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: var(--tx-2); font-weight: 550; }
+.rail .rb.on { background: var(--accent-soft); color: var(--accent-ink); }
+.rail .rb .pic { width: 30px; height: 30px; display: grid; place-items: center; }
+.drawer { position: absolute; left: 0; top: 0; bottom: 0; width: 280px; z-index: 4; box-shadow: var(--shadow-l); }
+.drawer .head .x { margin-left: auto; }
+.canvas .ctools { left: 296px; }
+.n1, .n2 { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; flex: none; }
+.n1 { background: #2563d9; } .n2 { background: #c2410c; }
+.ftabs a .n1, .ftabs a .n2 { margin-left: 4px; }
+.frame { position: relative; }
+.sendmenu { position: absolute; right: 12px; top: 58px; width: 330px; z-index: 6; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-l); padding: 6px; }
+.sendmenu .mi { display: flex; gap: 8px; align-items: flex-start; padding: 8px 10px; border-radius: 7px; font-size: 12.5px; }
+.sendmenu .mi.on { background: var(--accent-soft); }
+.sendmenu .mi small { display: block; color: var(--tx-2); font-size: 11px; margin-top: 1px; }
+</style>
+</head>
+<body>
+<!--@PROJECT: Radio hello-->
+<!--@PROJECT_SUB: 2 micro:bits · not saved-->
+<!--@UNSAVED: <span class="unsaved" title="Not saved"></span>-->
+<!--@BOARD: BBC micro:bit V2 × 2-->
+<!--@BOARD_PIC: {{part:microbit:bp}}-->
+<!--@FILES: <a>{{i:file:s14}} main.py<span class="n1">1</span></a><a class="on">{{i:file:s14}} microbit2.py<span class="n2">2</span></a>-->
+<!--@EDITOR: {{code:radio2new}}-->
+<!--@COUNTS: 2 micro:bits · 0 parts · 0 wires-->
+<!--@SENDBTN: <span class="sendsplit"><button class="btn">{{i:usb}} Send to board</button><button class="btn" title="More ways to send" style="background:var(--accent-soft)">{{i:chevd:s14}}</button></span>-->
+<!--@PARTS_LIST: {{parts:microbit::microbit2}}-->
+<p class="frame-label"><b>38b · Another micro:bit</b> — in a micro:bit project the parts panel's <b>micro:bit</b> group has <b>Another micro:bit</b> under the GPIO board. Dragged in or clicked, <b>micro:bit 2</b> goes beside micro:bit 1 and a file <code>microbit2.py</code> is made and opened, a short program that listens and scrolls what it hears (the same group as the starter's). Clicked, micro:bit 2 shows its inspector: <b>Runs</b> — which file is its program (any .py in the project) — and Delete, which leaves its file in the project. One undo step. Its <b>radio</b> is its only link to micro:bit 1 (see question 1). <b>Send to board</b>'s menu sends either program to the real micro:bit plugged in, as its <code>main.py</code>: a class with one USB port sends one, plugs in the other micro:bit, and sends the other</p>
+<div class="frame">
+  {{include:topbar}}
+  <div class="ws">
+    <nav class="rail">
+      <span class="rb" title="BBC micro:bit V2 — its pinout"><span class="pic">{{part:microbit:bp}}</span>Board</span>
+      <span class="rb on">{{i:grid:s20}}Parts</span>
+    </nav>
+    <div class="canvas">
+      <div class="stage">{{scene:twombits:add}}
+      <div class="float inspector" style="right:14px;top:14px;width:270px">
+        <div class="ih"><span class="pic" style="width:28px;height:28px;border-radius:6px;background:var(--bg);display:grid;place-items:center">{{part:microbit:bp}}</span><div class="col" style="gap:0"><b>micro:bit 2</b><span class="tiny muted">a second micro:bit · its own program</span></div><span class="spacer"></span><button class="btn ghost sm icon">{{i:x:s14}}</button></div>
+        <div class="prop"><span>Runs</span><span class="field" style="height:28px;flex:1;justify-content:space-between"><span class="mono small">microbit2.py</span>{{i:chevd:s14}}</span></div>
+        <p class="tiny muted" style="margin:8px 0 0;line-height:1.45">Run starts micro:bit 1 with <span class="mono">main.py</span> and micro:bit 2 with this file. They talk by radio when their programs use the same channel and group.</p>
+        <div class="row" style="gap:6px;margin-top:12px"><button class="btn sm danger">{{i:trash:s14}} Delete micro:bit 2</button></div>
+      </div>
+      </div>
+      <aside class="parts drawer">
+        <div class="head">
+          <div class="row" style="gap:8px"><b style="font-size:13px">Parts</b><span class="tiny muted">drag onto the canvas</span><button class="btn ghost sm icon x" title="Fold away (P)">{{i:chevl:s14}}</button></div>
+          <div class="field" style="height:30px">{{i:search:s14}}<span class="ph">Search 39 parts</span></div>
+        </div>
+        <div class="list">{{PARTS_LIST}}</div>
+      </aside>
+      {{include:ctools}}
+    </div>
+    {{include:side}}
+  </div>
+  {{include:statusbar}}
+  <div class="sendmenu">
+    <div class="mi">{{i:usb:s14}}<span><b>Send main.py</b> <span class="n1">1</span><small>micro:bit 1's program, to the micro:bit plugged in</small></span></div>
+    <div class="mi on">{{i:usb:s14}}<span><b>Send microbit2.py as main.py</b> <span class="n2">2</span><small>micro:bit 2's program — plug in the other micro:bit first</small></span></div>
+  </div>
+</div>
+</body></html>

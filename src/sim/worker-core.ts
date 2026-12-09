@@ -3,6 +3,7 @@ import type { Wave } from './soundfx';
 import type { PartView } from './circuit';
 import { RealClock } from './clock';
 import { Control } from './control';
+import type { Air, RadioSettings } from './radio';
 import { runProject, type ProjectFiles, type RunResult, type SimBoard, type SimError } from './run';
 import type { LoadMicroPython } from './vm';
 
@@ -30,7 +31,7 @@ export type WorkerMessage =
   | { type: 'parts'; states: Record<string, PartView> }
   /** The board's own outputs that changed (M4.5): pin levels ('LED' is the Pico W's own LED), the display, the
    *  micro:bit speaker's pitch (Hz, 0: silence; M6.2), its volume (0–1) and waveform (M7 slice 4). */
-  | { type: 'board'; pins: Record<string, number>; display?: string; sound?: number; tone?: Tone; radio?: string[]; state?: SimState }
+  | { type: 'board'; pins: Record<string, number>; display?: string; sound?: number; tone?: Tone; radio?: Air[]; radioSettings?: RadioSettings; state?: SimState }
   /** The micro:bit speaks (1.0.2): SAM's samples for the window to play; null: cut short. */
   | { type: 'speech'; said: { samples: Uint8Array; rate: number; volume: number } | null }
   /** A fault first seen (M9 slice 2), warnings too, with its time: after what came before it. */
@@ -59,14 +60,15 @@ export async function handleStart(
   let display: string | undefined;
   let sound: number | undefined;
   let tone: Tone | undefined;
-  let radio: string[] = [];
+  let radio: Air[] = [];
+  let radioSettings: RadioSettings | undefined;
   let state: SimState | undefined;
   let last = -Infinity;
   const flush = () => {
     if (pending) post({ type: 'output', text: pending });
     if (Object.keys(parts).length) post({ type: 'parts', states: parts });
-    if (Object.keys(pins).length || display !== undefined || sound !== undefined || radio.length || state) {
-      post({ type: 'board', pins, ...(display !== undefined ? { display } : {}), ...(sound !== undefined ? { sound, ...(tone ? { tone } : {}) } : {}), ...(radio.length ? { radio } : {}), ...(state ? { state } : {}) });
+    if (Object.keys(pins).length || display !== undefined || sound !== undefined || radio.length || radioSettings || state) {
+      post({ type: 'board', pins, ...(display !== undefined ? { display } : {}), ...(sound !== undefined ? { sound, ...(tone ? { tone } : {}) } : {}), ...(radio.length ? { radio } : {}), ...(radioSettings ? { radioSettings } : {}), ...(state ? { state } : {}) });
     }
     state = undefined;
     pending = '';
@@ -74,6 +76,7 @@ export async function handleStart(
     pins = {};
     display = undefined;
     radio = [];
+    radioSettings = undefined;
     sound = undefined;
     tone = undefined;
     last = now();
@@ -135,9 +138,14 @@ export async function handleStart(
       tone = { volume, wave };
       maybeFlush();
     },
-    onRadio: (hex) => {
-      radio.push(hex);
-      maybeFlush();
+    // sent at once (M14): the window gives it to the other micro:bit without waiting for a frame
+    onRadio: (hex, channel, group) => {
+      radio.push({ hex, channel, group });
+      flush();
+    },
+    onRadioSettings: (r) => {
+      radioSettings = r;
+      flush();
     },
     // said at once, after what came before it
     onSpeech: (said) => {

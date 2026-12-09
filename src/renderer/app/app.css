@@ -23,6 +23,9 @@
   --accent-ink: #1b4597;
   --run: #1a8548;   /* M11.6: white words on it, and its timer on white, at 4.5 : 1 (was #1f9d55, 3.5) */
   --run-ink: #ffffff;
+  /* M14 (screen 38): micro:bit 1 and micro:bit 2 — their tags, files and console panes; white on each at 4.5 : 1 */
+  --mb1: #2563d9;
+  --mb2: #c2410c;
   --success: #198754;
   --success-soft: #e6f4ec;
   --success-line: #b9dfc9;
@@ -80,7 +83,7 @@ button { font: inherit; color: inherit; border: 0; background: none; cursor: poi
 button:disabled { cursor: default; opacity: .45; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 a { color: var(--accent); text-decoration: none; }
-code, .mono { font-family: var(--mono); }
+code, .mono { font-family: var(--mono); font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; }
 
 /* ---------- icons ---------- */
 .ico { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -296,3 +299,8 @@ h3 { font-size: 13px; font-weight: 650; }
 .uwin p { margin: 0; }
 .uwin .box { border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; }
 .uwin .box ul { margin: 6px 0 0 18px; padding: 0; color: var(--tx-2); font-size: 12.5px; line-height: 1.6; }
+
+/* M14 (screen 38): micro:bit 1's and micro:bit 2's number in its colour — console panes, the radio list */
+.mbn { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; color: #fff; font-size: 10px; font-weight: 700; flex: none; }
+.mbn.one { background: var(--mb1); }
+.mbn.two { background: var(--mb2); }
