@@ -7,3 +7,5 @@ export { addFile, deletePath, fileNameProblem, MICROBIT_SPACE, renamePath, runTa
 export { checkBeforeRun, legName } from './check';
 export type { CheckItem } from './check';
 export { projectNameProblem, PROJECT_NAME_MAX } from './project-name';
+export { dropBoardFiles, python3Problem, runsWithPython3, setRunsWith } from './runs-with';
+export type { RunsWith } from './runs-with';
