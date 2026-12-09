@@ -18,6 +18,7 @@ import { openProjectFile, saveProjectFile } from './project-files';
 import { openPyFile, saveTextFile } from './python3/files';
 import { insideProject, newBoardProjectPath, newEntry, newPythonProject, projectOf, projectTree, renameEntry, textFile } from './projects';
 import { findPython, findRunner, startPython, type PythonSession } from './python3/session';
+import { removeRunFolder, runFolderPath, tidyPaths, writeRunFolder } from './python3/run-folder';
 import { Assistant, findAssist, findTools, type Place } from './python3/assist';
 import { installLibrary, listLibraries, lookUp, removeLibrary } from './python3/libraries';
 import { Recent, Recovery } from './recent';
@@ -355,6 +356,46 @@ app.whenReady().then(() => {
   ipcMain.handle('py:stop', async (e) => { await pySessions.get(e.sender.id)?.stop(); });
   // Tab at >>> (F-92): the program's names, from its own session
   ipcMain.handle('py:shell-complete', (e, text: string) => pySessions.get(e.sender.id)?.complete(text) ?? []);
+  // M15 (F-127, architecture §2.13): a micro:bit project's file run with Python 3 — in a copy of the project's files
+  // (a folder of MicroLab's own, emptied first, removed after: nothing it writes is kept, Q45), in a session of its own
+  // beside the Python 3 screen's, so neither stops the other's program; its paths as the student knows the files
+  const boardPy = new Map<number, PythonSession>();
+  const ended = (s: PythonSession) => new Promise<void>((done) => {
+    if (!s.alive) { done(); return; }
+    const off = s.on((ev) => { if ('exit' in ev) { off(); done(); } });
+    s.kill();
+  });
+  const dropFolder = (folder: string) => { void removeRunFolder(folder).catch(() => {}); };
+  ipcMain.handle('pyb:run', async (e, files: Record<string, string | Uint8Array>, entry: string) => {
+    const id = e.sender.id;
+    const sender = e.sender;
+    const before = boardPy.get(id);
+    boardPy.delete(id);
+    if (before) await ended(before);   // its folder is the same one: never emptied under a program still in it
+    const code = files[entry];
+    if (typeof code !== 'string') return { ok: false, message: `There is no ${entry} in the project.` };
+    const folder = runFolderPath(app.getPath('temp'), id);
+    try {
+      await writeRunFolder(folder, files);
+    } catch (err) {
+      return { ok: false, message: (err as Error).message };
+    }
+    const s = startPython({ python: findPython(), libs: pyLibs });
+    boardPy.set(id, s);
+    s.on((raw) => {
+      if (boardPy.get(id) !== s) return;
+      const ev = tidyPaths(raw, folder);
+      if (!sender.isDestroyed()) sender.send('pyb:event', ev);
+      if ('exit' in ev) { boardPy.delete(id); dropFolder(folder); }
+    });
+    s.run({ code, file: entry, cwd: folder });
+    sender.once('destroyed', () => { if (boardPy.get(id) === s) { s.kill(); dropFolder(folder); } });
+    return s.ready.then((v) => ({ ok: true, version: v }), (err: Error) => ({ ok: false, message: err.message }));
+  });
+  ipcMain.handle('pyb:line', (e, text: string) => boardPy.get(e.sender.id)?.line(text));
+  ipcMain.handle('pyb:interrupt', (e) => boardPy.get(e.sender.id)?.interrupt());
+  ipcMain.handle('pyb:stop', async (e) => { await boardPy.get(e.sender.id)?.stop(); });
+  ipcMain.handle('pyb:shell-complete', (e, text: string) => boardPy.get(e.sender.id)?.complete(text) ?? []);
   // help while typing (F-97): Jedi in a process of its own, shared by the windows, started when first asked
   const assistant = new Assistant({ python: findPython(), tools: findTools(), libs: pyLibs });
   ipcMain.handle('py:complete', (_e, at: Place) => assistant.complete(at));

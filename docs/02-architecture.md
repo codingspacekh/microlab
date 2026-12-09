@@ -349,10 +349,10 @@ npm run dist         # installers: Windows .exe, Mac .dmg (Apple chip, Intel) (M
 ## 2.13 Run with Python 3 in a micro:bit project *(Rev 20, M15)*
 
 ```
-┌─ Renderer ── a micro:bit project ─────────────┐  IPC (slot 'board')  ┌─ Main ── src/main/python3 ───────────────┐  pipes  ┌─ CPython 3.13 ─┐
-│ Run's menu: "quiz.py runs with" (project.json │ ──py:run-files─────► │ write the files to <temp>/MicroLab/run-<w>│ ──────► │ runner.py, as  │
+┌─ Renderer ── a micro:bit project ─────────────┐  IPC (pyb:*)         ┌─ Main ── src/main/python3 ───────────────┐  pipes  ┌─ CPython 3.13 ─┐
+│ Run's menu: "quiz.py runs with" (project.json │ ──pyb:run──────────► │ write the files to <temp>/MicroLab/run-<w>│ ──────► │ runner.py, as  │
 │ python3: ["quiz.py"]) · the tab's logo        │   {files, entry}     │ (emptied first) · a session of its own,   │ ◄────── │ in M12; cwd =  │
-│ usePython × 2: the Python 3 screen's, the     │ ◄──py:event {slot}── │ beside the Python 3 screen's · the folder │         │ the copy       │
+│ usePython × 2: the Python 3 screen's, the     │ ◄──pyb:event──────── │ beside the Python 3 screen's · the folder │         │ the copy       │
 │ board's · the Console shows the board's shell │                      │ removed when it ends or the window closes │         └────────────────┘
 └───────────────────────────────────────────────┘                      └───────────────────────────────────────────┘
 ```
@@ -371,9 +371,12 @@ npm run dist         # installers: Windows .exe, Mac .dmg (Apple chip, Intel) (M
   — emptied first, every path checked to stay inside it (no `..`, no absolute path) — and runs the entry there, so
   `import helpers` and `open('words.txt')` work. Nothing is copied back; the folder is removed when the session ends,
   at the next run, and when the window closes.
-- **Two sessions a window, by slot**: `pySessions` is keyed by window *and* slot (`'python'`, the Python 3 screen's;
-  `'board'`, a micro:bit project's), each event carries its slot, and each `usePython` listens to its own. A Python
-  project and a micro:bit project open in the same window never stop each other's program.
+- **Two sessions a window**: the micro:bit project's has its own channels (`pyb:run` with the files and the entry,
+  `pyb:line`, `pyb:interrupt`, `pyb:stop`, `pyb:shell-complete`; events on `pyb:event`) and its own map in the main
+  process, beside the Python 3 screen's `py:*`; each `usePython` listens to its own. A Python project and a micro:bit
+  project open in the same window never stop each other's program. A new run waits for the last one's process to end
+  before its folder is emptied (Windows can't remove a folder a process is in). The runner's paths come back without
+  MicroLab's folder (`tidyPaths`): `File "badges.py", line 1`.
 - **One run at a time in a micro:bit project**: Run on the micro:bit stops a Python 3 run first (and ends its `>>>`);
   Run with Python 3 stops the simulator and a run on the real board. Stop (Shift+F5) stops whichever runs. While
   Python 3 runs, or waits at `>>>`, the Console shows its shell; the next run on the micro:bit brings back the board's
