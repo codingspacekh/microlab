@@ -6,6 +6,8 @@ How MicroLab is built, **in what order**, and **how each part is proven to work*
 - System design (processes, engine, board layer, file format): [`02-architecture.md`](02-architecture.md)
 - UI prototype: [`../design/screens/index.html`](../design/screens/index.html)
 
+*Revision 19 (2026-12-09): **M15 Run with Python 3 in a micro:bit project** (requirements Rev 20, F-127), the teacher's request: a `.py` file of a micro:bit project can run with MicroLab's Python 3; design 39, 39b, 39c; the teacher's answers — micro:bit projects only (Q43), chosen once per file (Q44), a file it writes not kept (Q45), the Python 3 screen's libraries (Q46), allowed in exams (Q47). Its version number is chosen when it is built.*
+
 *Revision 18 (2026-12-09): **v1.2.0** — M14 with three fixes the teacher asked for the same day: a `.mlab` double-clicked opens in MicroLab (the installers register it), *Show the project in Finder / Explorer* in a board project's menu, and no ligatures in code (`>=` stays two characters). M14's gate passed (the teacher: *"Passed, ship M14"*). M13 is no longer `v1.2.0`: its number is chosen when it is built.*
 
 *Revision 17 (2026-11-18): **M14 Two micro:bits by radio** (requirements Rev 19, F-126), the teacher's request: a micro:bit project can have a second micro:bit with its own program, the two talking by radio; design 38, 38b approved (*"okay approved"*); its questions unanswered — the defaults: micro:bit 2 alone (no wires or parts), two micro:bits at most, its file `microbit2.py`.*
@@ -233,6 +235,7 @@ M9 Errors, faults & multimeter ─► M10 Real boards ─► M12 Python 3 (Rev 1
 | M12 | *(Rev 10)* Python 3 — built before M11 | F-90–F-97, Q22, Q23, R11, R12 (screens 31–31d) | L | 3 |
 | M11 | Hardening & v1.0 | N-05, N-06, N-09, N-11, installers (Q11), classroom trial | M | 1.5 |
 | M13 | *(Rev 14)* Teacher mode & exams — after v1.0.0 | F-110–F-124, Q24–Q39, R13–R19 (screens 35–36d); the request route in the codingspace site *(optional, Rev 15)* | M | 2 |
+| M15 | *(Rev 19)* Run with Python 3 in a micro:bit project | F-127, Q43–Q47 (screens 39–39c) | M | 1 |
 
 \* *Very rough, for one maintainer working part-time: about 27 weeks in all. Re-estimate after M2.*
 *The learning content (M6–M8) is the largest piece of work (R4); it can be drafted alongside M3–M5.*
@@ -678,6 +681,29 @@ connection problem says how to fix it.
 - The teacher: two students' programs (one sends, one receives), first in the simulator, then each sent to a real micro:bit, and the real ones talk the same way.
 - `dev` merged into `main`, tagged (the number asked first).
 
+### M15 — Run with Python 3 in a micro:bit project *(Rev 19, the teacher's request)*
+
+**Goal:** a `.py` file of a micro:bit project can be set to **run with Python 3** — MicroLab's own CPython 3.13 — in Run's ⌄ menu, kept for that file; its run uses the project's other files, its shell is the Console, and a file that uses the micro:bit is told why it can't (F-127; screens 39, 39b, 39c; architecture §2.13).
+
+**Build order**
+0. **Design** — screens 39, 39b, 39c; the teacher's answers 2026-12-09: micro:bit projects only, once per file, a file it writes not kept, the Python 3 screen's libraries, allowed in exams. ⏳ The design's approval.
+1. **Which Python, and the board check** (pure): the project's `python3` list — read, written, dropped by an older reader; set and unset (one undo step), carried by Rename, removed by Delete, ignored for a Pico W or ESP32; `usesTheBoard(text)` with its line.
+2. **The copy and its session** (main): `py:run-files` writes the project's files to the run folder (emptied first; a path outside it refused; bytes as bytes), runs the entry there in a session of slot `'board'`; the folder removed at the end, at the next run and when the window closes; the Python 3 screen's session untouched.
+3. **Run's menu, the tab and the Run button** (39): *quiz.py runs with* — *MicroPython · on the micro:bit* / *Python 3 · on this computer*; the Python logo on a Python 3 file's tab; *▶ Run quiz.py · Python 3*; *Run on* says it doesn't apply; F5.
+4. **The shell in the Console, and one run at a time** (39b): the board's `usePython`; the Console's tab *Shell · Python 3*, `input()`, `>>>`, Ctrl+C, the Plotter; Run on the micro:bit stops Python 3 and brings the board's console back, its lines kept, and the reverse; Stop and Restart; the faded micro:bit and its note; the status bar.
+5. **A file that uses the micro:bit** (39c): *Python 3* greyed with its line; a project opened with such a file set to Python 3 sets it back, with a note; *There's no micro:bit in Python 3* — the chain of files, *Run quiz.py on the micro:bit*, *Go to badges.py, line 1*.
+6. **What's new and the README**: the lines for students; the README's micro:bit section.
+
+**Tests first**
+- unit: `python3` in `project.json` (read, written, an older reader drops it, ignored off the micro:bit); set / unset / rename / delete; `usesTheBoard` — `from microbit import *`, `import microbit as mb`, `import radio, random`, `from machine import Pin`, one in a comment or a string (not counted), `import random` alone (none); the run folder's paths (`..`, absolute, a folder in the project).
+- python (real CPython, hidden): a copied project — `from helpers import ask` works, `open('words.txt')` reads the project's file, a file it writes is gone after; a board module's `ModuleNotFoundError` explained with the chain of files.
+- component: the menu's group (micro:bit only), the tab's logo, the Run button; Run with Python 3 → the Console's shell, `input()` answered, `>>>`; Run on the micro:bit after it → the board's console back with its lines; Stop; the greyed item and its line; *Run quiz.py on the micro:bit* sets it back and runs.
+- E2E (hidden window): a micro:bit project with `quiz.py` (input, random) and `helpers.py` — set to Python 3, run, answered, `>>>` with its names; then `main.py` runs on the micro:bit and its display lights.
+
+**Exit gate**
+- The teacher: a mixed lesson in one micro:bit project — a plain quiz with Python 3 (and a turtle drawing), then `main.py` on the simulated micro:bit — on Windows and on a Mac.
+- `dev` merged into `main`, tagged (the number asked first).
+
 ## 7. Requirement → milestone map
 
 | Requirement | Engine / headless | UI |
@@ -705,6 +731,7 @@ connection problem says how to fix it.
 | F-40–F-42, F-44, F-45 Learn | M8 | M8 |
 | F-90–F-97 Python 3 *(Rev 10)* | M12 (runner) | M12 |
 | F-110–F-117 exam mode, F-118–F-124 teacher mode *(Rev 15–17)* | M13 (trust, session, runner) | M13 |
+| F-127 Run with Python 3 in a micro:bit project *(Rev 19)* | M15 (board check, the copy) | M15 |
 | F-50 Send to board, F-51 console, F-53 Board files | M10 | M10 |
 | F-52 install MicroPython (micro:bit, Pico) | M10 | M10 |
 | F-54 library pack | M6, M7 | M5 (Add library) |
@@ -749,3 +776,4 @@ connection problem says how to fix it.
 | 1.0.2 The micro:bit's real voice | 🔨 Built on `dev` (2026-11-16): SAM ported from the firmware for `speech`. **Waiting for the teacher**: the golden recording of `08_speech.py` on a real micro:bit, and a listen ([the record](acceptance/1.0.2.md)) | | |
 | M13 Teacher mode & exams *(Rev 14)* | 📝 Planned — after `v1.0.0` (Q28); step 2b (Resend, the form) optional, whenever the teacher sets it up (Rev 15); the design (screens 35–36d) approved 2026-11-10 ([acceptance](acceptance/M13.md)) | | |
 | M14 Two micro:bits by radio *(Rev 17)* | ✅ Gate passed 2026-12-09 (the teacher) — all seven slices (the radio between two runs, micro:bit 2 in the project, two runs, the canvas, the card and the waves, Send to board, nobody to hear it); the design (screens 38, 38b, 38c) approved 2026-11-18; released with three fixes (Rev 18: double-click a `.mlab`, Show the project in Finder / Explorer, no ligatures) ([acceptance](acceptance/M14.md)) | 2026-12-09 | `v1.2.0` |
+| M15 Run with Python 3 in a micro:bit project *(Rev 19)* | 📝 Planned 2026-12-09 — the design (screens 39, 39b, 39c) and the teacher's answers (Q43–Q47); ⏳ the design's approval ([acceptance](acceptance/M15.md)) | | |
