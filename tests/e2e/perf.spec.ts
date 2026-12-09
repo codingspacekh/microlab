@@ -33,6 +33,21 @@ test.afterEach(async () => {
 
 const memory = () => treeMemoryMB(app.process().pid!);
 
+/** A board project's run, all of it in Electron's own processes (the main one, the GPU's, a utility, the window with
+ *  MicroPython's worker in it). On Windows, measured by Electron's count of each one's private memory: the whole tree's,
+ *  read from Windows, jumped up to 170 MB between two readings on GitHub's runner (334 → 499 MB, 501 → 345 MB) while
+ *  each of Electron's processes stayed level, and failed N-05 by chance. On a Mac Electron gives only resident memory,
+ *  which counts the shared framework in every process: Activity Monitor's figure (treeMemoryMB) is level there, and kept. */
+async function boardRunMemory(): Promise<{ mb: number; each: string }> {
+  const metrics = await app.evaluate(({ app: a }) => a.getAppMetrics().map((p) => ({
+    type: p.type, privateKB: p.memory.privateBytes, workingSetKB: p.memory.workingSetSize,
+  })));
+  const each = metrics.map((p) => `${p.type} ${Math.round((p.privateKB ?? p.workingSetKB) / 1024)}`).join(', ');
+  if (process.platform !== 'win32') return { mb: memory().mb, each };
+  const mb = Math.round(metrics.reduce((sum, p) => sum + (p.privateKB ?? 0), 0) / 1024);
+  return { mb, each: `${each}; Windows' count of the tree: ${memory().mb}` };
+}
+
 async function run(win: Page, code: string) {
   await win.getByRole('textbox', { name: 'main.py' }).click();
   await win.keyboard.press(`${MOD}+A`);
@@ -77,8 +92,8 @@ test('N-05: a 40-part circuit runs at full speed (≥ 10 000 pin writes a second
   // the third second's count: the first may include the start
   await expect.poll(async () => ((await console_.textContent()) ?? '').match(/writes \d+/g)?.length ?? 0, { timeout: 15_000 }).toBeGreaterThanOrEqual(3);
   const counts = ((await console_.textContent()) ?? '').match(/writes (\d+)/g)!.map((s) => Number(s.split(' ')[1]));
-  const { mb, processes } = memory();
-  console.log(`PERF circuit ${counts.at(-1)} writes/s, ${mb} MB in ${processes} processes`);
+  const { mb, each } = await boardRunMemory();
+  console.log(`PERF circuit ${counts.at(-1)} writes/s, ${mb} MB (${each})`);
   expect(counts.at(-1)).toBeGreaterThanOrEqual(WRITES_PER_SECOND);
   expect(mb).toBeLessThanOrEqual(MEMORY_MB);
 
@@ -87,8 +102,7 @@ test('N-05: a 40-part circuit runs at full speed (≥ 10 000 pin writes a second
   // stayed): from its 10th second to its 17th it must stay level, and within the budget all the while
   const at = async (n: number) => {
     await expect.poll(async () => ((await console_.textContent()) ?? '').match(/writes \d+/g)?.length ?? 0, { timeout: 20_000 }).toBeGreaterThanOrEqual(n);
-    const m = memory().mb;
-    const each = await app.evaluate(({ app: a }) => a.getAppMetrics().map((p) => `${p.type} ${Math.round((p.memory.privateBytes ?? p.memory.workingSetSize) / 1024)}`).join(', '));
+    const { mb: m, each } = await boardRunMemory();
     console.log(`PERF circuit after ${n} s: ${m} MB (${each})`);
     return m;
   };
