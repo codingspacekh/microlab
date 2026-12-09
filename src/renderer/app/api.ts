@@ -47,6 +47,8 @@ export interface MicrolabApi {
     openPath(path: string): Promise<OpenResult>;
     /** Takes a project off the recent list. */
     forget(path: string): Promise<void>;
+    /** Shows the project's .mlab in Explorer / Finder (its files are inside it). */
+    reveal(path: string): Promise<void>;
   };
   /** .py files (M12, F-91): opened and saved as IDLE does; they join the recent list (board "python3"). */
   pyfile: {
@@ -183,6 +185,10 @@ export interface MicrolabApi {
     licences(): Promise<string | null>;
     /** The app menu's About MicroLab and Check for Updates…: 'about' | 'updates'. */
     onMenu(handler: (action: string) => void): () => void;
+    /** A .mlab double-clicked (the teacher, 2026-12-09): the one waiting for this window, once; null if none. */
+    takeOpenFile(): Promise<string | null>;
+    /** Told when one is waiting (MicroLab already open): the window takes it. */
+    onOpenFile(handler: () => void): () => void;
   };
 }
 
@@ -205,6 +211,7 @@ export function getApi(): MicrolabApi {
       recent: async () => [],
       openPath: async () => ({ ok: false, message: 'Opening a file needs the MicroLab app.' }),
       forget: async () => {},
+      reveal: async () => {},
     },
     recovery: { get: async () => null, write: async () => {}, clear: async () => {} },
     pyfile: { save: async () => ({ ok: false, message: 'Saving a file needs the MicroLab app.' }) },
@@ -250,6 +257,6 @@ export function getApi(): MicrolabApi {
       },
       console: { open: async () => ({ ok: false, message: 'A board needs the MicroLab app.' }), close: async () => {}, do: async () => {}, onOutput: () => () => {} },
       onChange: () => () => {} },
-    app: { setDirty: () => {}, onCloseRequest: () => () => {}, close: () => window.close(), copy: async (t) => navigator.clipboard?.writeText(t), openDriverPage: async () => {}, showFirmware: async () => {}, zoom: { get: () => 1, set: () => {} }, openWebsite: async () => {}, licences: async () => null, onMenu: () => () => {} },
+    app: { setDirty: () => {}, onCloseRequest: () => () => {}, close: () => window.close(), copy: async (t) => navigator.clipboard?.writeText(t), openDriverPage: async () => {}, showFirmware: async () => {}, zoom: { get: () => 1, set: () => {} }, openWebsite: async () => {}, licences: async () => null, onMenu: () => () => {}, takeOpenFile: async () => null, onOpenFile: () => () => {} },
   };
 }

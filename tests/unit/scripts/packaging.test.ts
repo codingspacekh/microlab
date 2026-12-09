@@ -33,6 +33,10 @@ describe('installers', () => {
     expect(config.nsis).toMatchObject({ oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true, artifactName: 'MicroLab-Setup-${version}.${ext}' });
   });
 
+  it('the teacher (2026-12-09): .mlab files are MicroLab\'s, so a double-clicked one opens in it', () => {
+    expect(config.fileAssociations).toEqual([{ ext: 'mlab', name: 'MicroLab project', description: 'MicroLab project', role: 'Editor' }]);
+  });
+
   it('macOS: a DMG (and the updater\'s zip) for each chip, each with its own Python; signed with CSC_NAME, else ad hoc; not notarised', () => {
     expect(config.mac!.target).toEqual(['dmg', 'zip']);
     expect(resources(config.mac!.extraResources)).toEqual(['vendor/python/darwin-${arch}/python → python']);

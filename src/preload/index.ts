@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('microlab', {
     recent: (): Promise<unknown> => ipcRenderer.invoke('project:recent'),
     openPath: (path: string): Promise<unknown> => ipcRenderer.invoke('project:open-path', path),
     forget: (path: string): Promise<void> => ipcRenderer.invoke('project:forget', path),
+    reveal: (path: string): Promise<void> => ipcRenderer.invoke('project:reveal', path),
   },
   // Python 3 (M12): .py files, and the session that runs them
   pyfile: {
@@ -148,6 +149,13 @@ contextBridge.exposeInMainWorld('microlab', {
       const listener = (_e: unknown, action: string) => handler(action);
       ipcRenderer.on('app:menu', listener);
       return () => { ipcRenderer.removeListener('app:menu', listener); };
+    },
+    // a .mlab double-clicked (src/main/open-file.ts)
+    takeOpenFile: (): Promise<string | null> => ipcRenderer.invoke('app:take-open-file'),
+    onOpenFile: (handler: () => void): (() => void) => {
+      const listener = () => handler();
+      ipcRenderer.on('app:open-file', listener);
+      return () => { ipcRenderer.removeListener('app:open-file', listener); };
     },
   },
 });

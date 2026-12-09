@@ -448,6 +448,22 @@ export function App({ api, width, startRun, audio }: AppProps) {
   guardRef.current = guardAll;
   // closing with the changes given up (Don't save) or saved: no copy is left to offer back
   useEffect(() => api.app.onCloseRequest(() => guardRef.current(() => { void api.recovery.clear().finally(() => api.app.close()); })), [api]);
+
+  // A .mlab double-clicked (the teacher, 2026-12-09; src/main/open-file.ts): opened as a recent project is, the open
+  // project's changes asked about first (a Python project stays open beside it, as with Open a project…)
+  const openDoubleClicked = useRef<(path: string) => void>(() => {});
+  openDoubleClicked.current = (path) => guard(() => void (async () => {
+    const r = await api.project.openPath(path);
+    if (r.ok) show({ doc: r.doc, name: r.name, path: r.path });
+    else if ('message' in r) setNotice(r.message);
+  })());
+  useEffect(() => {
+    let live = true;
+    const take = () => void api.app.takeOpenFile().then((path) => { if (live && path) openDoubleClicked.current(path); });
+    take();
+    const off = api.app.onOpenFile(take);
+    return () => { live = false; off(); };
+  }, [api]);
   useEffect(() => { api.app.setDirty(dirty || pyDirtyTabs.length > 0); }, [api, dirty, pyDirtyTabs.length]);
   useEffect(() => {
     document.title = mode === 'python' && pyProject ? `${pyProject.name}${pyTab ? ` · ${fileName(pyTab)}${pyTab.text !== pyTab.saved ? ' •' : ''}` : ''} — MicroLab`
@@ -611,6 +627,8 @@ export function App({ api, width, startRun, audio }: AppProps) {
     onOpen: () => guard(() => void openFile()),
     onSave: () => void save(),
     onSaveAs: () => void save(true),
+    // as a Python project's (the teacher, 2026-12-09): its .mlab, with main.py and lib/ inside it
+    onShowProject: () => { if (open?.path) void api.project.reveal(open.path); },
   };
 
   const page = controls ? <ControlsPage />
@@ -774,6 +792,8 @@ interface TopBarProps {
   onSaveAs: () => void;
   /** Close the project, back to the Start page (the teacher, 2026-11-09). */
   onCloseProject: () => void;
+  /** Show the project's .mlab in Explorer / Finder (the teacher, 2026-12-09). */
+  onShowProject: () => void;
   /** The real board's chip (F-55) and Send to board (F-50). */
   chip: React.ReactNode;
   /** Undo / redo of the circuit (screen 02b), in the workspace. */
@@ -811,7 +831,7 @@ interface RunControls {
 
 const MOD = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
-function TopBar({ mode, onMode, project, dirty, run, chip, edit, onNewProject, onOpen, onSave, onSaveAs, onCloseProject, onOpenAny, py, onAbout, back }: TopBarProps) {
+function TopBar({ mode, onMode, project, dirty, run, chip, edit, onNewProject, onOpen, onSave, onSaveAs, onCloseProject, onShowProject, onOpenAny, py, onAbout, back }: TopBarProps) {
   return (
     <header className="topbar">
       <button type="button" className="brand about-link" aria-label="About MicroLab" title="About MicroLab" onClick={onAbout}><Logo /><b>Micro<span>Lab</span></b></button>
@@ -859,6 +879,7 @@ function TopBar({ mode, onMode, project, dirty, run, chip, edit, onNewProject, o
             { label: 'Open a project…', icon: 'folder', hint: `${MOD}O`, keys: 'Meta+O Control+O', onSelect: onOpen },
             { label: 'Save', icon: 'file', hint: `${MOD}S`, keys: 'Meta+S Control+S', onSelect: onSave },
             { label: 'Save as…', icon: 'copy', hint: MOD === '⌘' ? '⇧⌘S' : 'Ctrl+Shift+S', keys: 'Shift+Meta+S Shift+Control+S', onSelect: onSaveAs },
+            { label: MOD === '⌘' ? 'Show the project in Finder' : 'Show the project in Explorer', icon: 'folder', disabled: !project.path, onSelect: onShowProject },
             { label: 'Close project', icon: 'x', onSelect: onCloseProject },
           ]} />
           <span className="spacer" />
