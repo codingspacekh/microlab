@@ -13,6 +13,9 @@ for students, by CodingSpaceKH.
   with *Go to line*. A console and a REPL, a plotter, 56 examples.
 - **Two micro:bits** — a second micro:bit with its own program; Run starts both, and what one sends by radio
   the other hears on the same channel and group, drawn on its way.
+- **Python 3 in a micro:bit project** — a plain `.py` file of the project can run with Python 3 instead
+  (Run's ⌄ menu, kept for that file): it uses the project's other files, its shell is the console, and a file that
+  uses the micro:bit runs on the micro:bit.
 - **On the real board** — plugged in, MicroLab names it within 2 s, with no port to choose: **Send to board**,
   its console, its files, installing MicroPython on it.
 - **Python 3** — projects are folders; real Python 3.13 runs them, with `input()`, turtle and tkinter, help while

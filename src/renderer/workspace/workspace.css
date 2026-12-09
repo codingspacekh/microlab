@@ -366,3 +366,10 @@ button.pitem[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .mbplace .add:focus-visible rect { stroke: var(--tx-1); stroke-width: 2; }
 .mbplace .add text { fill: #fff; font-size: 14px; font-weight: 650; }
 .mb-radio .add2 { border: 0; background: none; padding: 0; margin: 0 0 6px; font: inherit; color: var(--accent-ink, var(--accent)); font-weight: 600; text-decoration: underline; cursor: pointer; }
+
+/* M15 (F-127, screen 39b): a file run with Python 3 — the micro:bit stays still, faded, with a note over it */
+.canvas.still > :not(.pynote):not(.ctools) { opacity: .45; filter: grayscale(.6); }
+.canvas .pynote { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); width: min(330px, 80%); padding: 14px 16px; z-index: 5;
+  display: flex; gap: 10px; align-items: flex-start; }
+.canvas .pynote b { font-size: 13px; }
+.canvas .pynote p { margin: 4px 0 0; color: var(--tx-2); font-size: 12.5px; line-height: 1.45; }
