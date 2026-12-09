@@ -6,6 +6,8 @@ How MicroLab is built, **in what order**, and **how each part is proven to work*
 - System design (processes, engine, board layer, file format): [`02-architecture.md`](02-architecture.md)
 - UI prototype: [`../design/screens/index.html`](../design/screens/index.html)
 
+*Revision 18 (2026-12-09): **v1.2.0** — M14 with three fixes the teacher asked for the same day: a `.mlab` double-clicked opens in MicroLab (the installers register it), *Show the project in Finder / Explorer* in a board project's menu, and no ligatures in code (`>=` stays two characters). M14's gate passed (the teacher: *"Passed, ship M14"*). M13 is no longer `v1.2.0`: its number is chosen when it is built.*
+
 *Revision 17 (2026-11-18): **M14 Two micro:bits by radio** (requirements Rev 19, F-126), the teacher's request: a micro:bit project can have a second micro:bit with its own program, the two talking by radio; design 38, 38b approved (*"okay approved"*); its questions unanswered — the defaults: micro:bit 2 alone (no wires or parts), two micro:bits at most, its file `microbit2.py`.*
 
 *Revision 16 (2026-11-10): **the classroom trial done** — *"i already tested it worked fine"* — with one request, built before v1.0.0 as slice **11.8 Run on** (requirements Rev 18, F-125; design 37–37c approved: *"all good"*); tried on a real board by the teacher: *"both worked perfectly"*.*
@@ -650,7 +652,7 @@ connection problem says how to fix it.
 - Manual on the slowest school computer (Windows 10) and on macOS: a full exam with two students one after the other on one computer — make, copy, start, work, Esc, the teacher passcode, switch off mid-exam and back, hand in, upload to the ICT hand-in site; the second student can't open the first's exam in MicroLab or from Python; *Exams on this computer* deletes both. Alt+Tab is noted as seen, not stopped (R13).
 - A real request from MicroLab reaches codingspacekh@gmail.com — through the route if 2b is done, otherwise by hand (36b: *Open in my email app*) *(Rev 15)*; the licence made with the real author key, emailed back, turns on teacher mode on another computer of the teacher's; that computer's exam opens on a student computer with *Exam by … ✓*.
 - The author key's backup made and kept offline (R17).
-- `dev` merged into `main`, tagged `v1.1.0`.
+- `dev` merged into `main`, tagged with the version chosen when it is built (Rev 18: not `v1.2.0`, which is M14's).
 
 ### M14 — Two micro:bits by radio *(Rev 17, the teacher's request)*
 
@@ -746,4 +748,4 @@ connection problem says how to fix it.
 | 1.0.1 The class's report after v1.0 | ✅ Merged, `v1.0.1` published 2026-11-16 ([the record](acceptance/1.0.1.md)) | | |
 | 1.0.2 The micro:bit's real voice | 🔨 Built on `dev` (2026-11-16): SAM ported from the firmware for `speech`. **Waiting for the teacher**: the golden recording of `08_speech.py` on a real micro:bit, and a listen ([the record](acceptance/1.0.2.md)) | | |
 | M13 Teacher mode & exams *(Rev 14)* | 📝 Planned — after `v1.0.0` (Q28); step 2b (Resend, the form) optional, whenever the teacher sets it up (Rev 15); the design (screens 35–36d) approved 2026-11-10 ([acceptance](acceptance/M13.md)) | | |
-| M14 Two micro:bits by radio *(Rev 17)* | 🔨 Built on `dev` 2026-11-18 — all seven slices (the radio between two runs, micro:bit 2 in the project, two runs, the canvas, the card and the waves, Send to board, nobody to hear it); the design (screens 38, 38b, 38c) approved 2026-11-18. **Waiting for the teacher**: the gate (two programs in the simulator, then on two real micro:bits), the class's radio error (its program and message), the release number ([acceptance](acceptance/M14.md)) | | |
+| M14 Two micro:bits by radio *(Rev 17)* | ✅ Gate passed 2026-12-09 (the teacher) — all seven slices (the radio between two runs, micro:bit 2 in the project, two runs, the canvas, the card and the waves, Send to board, nobody to hear it); the design (screens 38, 38b, 38c) approved 2026-11-18; released with three fixes (Rev 18: double-click a `.mlab`, Show the project in Finder / Explorer, no ligatures) ([acceptance](acceptance/M14.md)) | 2026-12-09 | `v1.2.0` |

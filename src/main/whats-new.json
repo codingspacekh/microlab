@@ -1,4 +1,11 @@
 {
+  "1.2.0": [
+    "Two micro:bits: add micro:bit 2 from the parts panel and give it its own program (microbit2.py); Run starts both, and what one sends by radio the other hears on the same channel and group",
+    "Watch each message travel from one micro:bit to the other, and see in the Radio list who heard it, or why not",
+    "Send to board sends micro:bit 2's program to a second real micro:bit, so the real ones talk too",
+    "Double-click a .mlab file to open it in MicroLab; Show the project in Finder / Explorer from the project menu",
+    "Code shows >=, <= and != as the two characters you type, in every code font"
+  ],
   "1.1.0": [
     "Learn: a new tab that shows how electronics works — the basic parts and six sensors, each with a picture you can play with",
     "The big ideas — voltage and current, circuits as loops, inside a breadboard, series and parallel, digital and analog, PWM — and a glossary of the words",

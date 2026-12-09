@@ -43,9 +43,9 @@ A real ESP32 may need its USB driver on Windows (CP210x or CH340); MicroLab's co
 The Start page makes a project or opens one; its recent projects are below.
 
 - **A board project** is one `.mlab` file — the circuit and its files (`main.py`, `lib/`), as on the board — made in
-  `Documents/MicroLab` unless you choose elsewhere. **Run** (F5) runs the open file in the simulator; **Stop**
-  (Shift+F5). **Send to board** copies the files to the real board. **Project menu ▸ Close project** goes back to
-  the Start page.
+  `Documents/MicroLab` unless you choose elsewhere; double-click it to open it in MicroLab. **Run** (F5) runs the
+  open file in the simulator; **Stop** (Shift+F5). **Send to board** copies the files to the real board. **Project
+  menu ▸ Show the project in Finder / Explorer** shows its `.mlab`; **Close project** goes back to the Start page.
 - **A Python project** is a folder you choose; its files are beside the editor. **Run** (F5) runs the file shown;
   its shell comes after it. **Libraries** installs from PyPI or a `.whl` file, into MicroLab's own folder.
 - **Aa** sets the code's size, font and theme (light, dark, High contrast); the status bar sets the app's size.
