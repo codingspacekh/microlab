@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>39c A file that uses the micro:bit</title>
+{{include:head}}
+<style>
+.cbody .me { color: var(--accent-ink); font-weight: 600; }
+.stage.still { opacity: .45; filter: grayscale(.6); }
+.menucard { width: 380px; padding: 10px; margin: 18px 0 0 40px; }
+.menucard .runmenu { position: static; width: auto; box-shadow: none; }
+.runmenu .mi.dis b { color: var(--tx-3); }
+</style>
+</head>
+<body>
+<!--@PROJECT: Times tables-->
+<!--@PROJECT_SUB: BBC micro:bit V2 · saved just now-->
+<!--@BOARD: BBC micro:bit V2-->
+<!--@BOARD_PIC: {{part:microbit:bp}}-->
+<!--@RUNBOX: <div class="runbox"><span class="runsplit"><button class="btn run">{{i:play:s14}} Run quiz.py <span class="where">· Python 3</span></button><button class="btn run" title="More ways to run">{{i:chevd:s14}}</button></span><button class="btn icon disabled" title="Stop">{{i:stop:s14}}</button></div>-->
+<!--@FILES: <a>{{i:file:s14}} main.py</a><a>{{i:file:s14}} badges.py</a><a class="on" title="quiz.py runs with Python 3">{{pyfig:logo:14}} quiz.py</a>-->
+<!--@EDITOR: {{code:quizbadge}}-->
+<!--@COUNTS: micro:bit + 2 parts · 2 wires-->
+<!--@CTABS: <a class="on">{{pyfig:logo:14}} Shell · Python 3</a><a>{{i:plot:s14}} Plotter</a><a>{{i:warn:s14}} Problems</a>-->
+<!--@CONSOLE: <div class="cbody"><span class="sys">Python 3.13.18 (MicroLab) on this computer — running quiz.py in a copy of the project's files: a file it writes isn't kept</span>
+<span class="err">Traceback (most recent call last):
+  File "quiz.py", line 2, in &lt;module&gt;
+  File "badges.py", line 1, in &lt;module&gt;
+ModuleNotFoundError: No module named 'microbit'</span>
+<div class="explain"><b>There's no micro:bit in Python 3.</b> <code>quiz.py</code> imports <code>badges.py</code> (line 2), and <code>badges.py</code> uses the micro:bit: <code>from microbit import *</code>, its line 1. Python 3 runs on this computer, which has no micro:bit display, buttons or radio.<div class="row" style="margin-top:8px;gap:6px"><button class="btn sm primary">{{i:play:s12}} Run quiz.py on the micro:bit</button><button class="btn sm">Go to badges.py, line 1</button></div></div></div><div class="prompt"><b>&gt;&gt;&gt;</b><span class="blink">|</span></div>-->
+<!--@STATUS: <span class="st"><span class="dot" style="background:var(--danger)"></span>Stopped by an error</span>-->
+<!--@STATUS_R: <span>Python 3.13.18 (MicroLab)</span>-->
+<p class="frame-label"><b>39c · A file that uses the micro:bit</b> (Rev 20, F-127) — Python 3 on the computer has no micro:bit, so the student is told before, not after, wherever MicroLab can see it. <b>Before:</b> in Run's ⌄ menu, a file whose own lines use the board — <code>microbit</code>, <code>machine</code>, <code>radio</code>, <code>neopixel</code>, <code>music</code> and the board's other modules — has <i>Python 3 · on this computer</i> <b>greyed</b>, saying which line (below the frame: <code>main.py</code>). <b>When it runs:</b> a file that only <i>imports</i> one that uses the board (here <code>quiz.py</code> → <code>badges.py</code>) can be set to Python 3; Python's own error is shown, then <b>There's no micro:bit in Python 3</b> instead of <i>What this means</i>, naming both files and lines, with <b>Run quiz.py on the micro:bit</b> — it sets quiz.py back to MicroPython and runs it — and <b>Go to badges.py, line 1</b>. A file already set to Python 3 that is later changed to use the board is set back when it is opened, with a one-line note</p>
+<div class="frame">
+  {{include:topbar}}
+  <div class="ws">
+    {{include:parts-panel}}
+    <div class="canvas"><div class="stage">{{scene:mbitalone}}</div>{{include:ctools}}</div>
+    {{include:side}}
+  </div>
+  {{include:statusbar}}
+</div>
+<div class="card menucard">
+  <div class="tiny muted" style="margin-bottom:6px">Run's ⌄ menu with <b>main.py</b> open (<code>from microbit import *</code> on its line 1)</div>
+  <div class="menu static runmenu">
+    <div class="mg">main.py runs with</div>
+    <div class="mi hl"><span class="radio on"></span><span><b>MicroPython · on the micro:bit</b><small>The simulated micro:bit runs it, as every file of a micro:bit project.</small></span></div>
+    <div class="mi dis"><span class="radio"></span><span><b>Python 3 · on this computer</b><small>main.py uses the micro:bit (line 1: <span class="mono">from microbit import *</span>). Python 3 on this computer has no micro:bit.</small></span></div>
+  </div>
+</div>
+</body></html>

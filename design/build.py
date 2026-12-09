@@ -336,6 +336,30 @@ while True:
     oled.show()
     print(d)
     time.sleep(0.2)''',
+    # screens 39, 39b (Rev 20, F-127): a plain Python file of a micro:bit project, run with Python 3
+    "quiz": '''import random
+from helpers import ask
+
+name = input("Your name? ")
+score = 0
+for turn in range(3):
+    a, b = random.randint(2, 9), random.randint(2, 9)
+    if ask(f"{a} x {b} = ") == a * b:
+        score += 1
+        print("Right!")
+    else:
+        print("It's", a * b)
+print(f"Well done {name}: {score} out of 3")''',
+    # screen 39c (Rev 20, F-127): a file run with Python 3 imports one that uses the micro:bit
+    "quizbadge": '''import random
+from badges import show_score
+
+score = 0
+for turn in range(3):
+    a, b = random.randint(2, 9), random.randint(2, 9)
+    if int(input(f"{a} x {b} = ")) == a * b:
+        score += 1
+show_score(score)''',
     # screen 38 (option B, 2026-11-18): two micro:bits, each with its own program, talking by radio
     "radio1": '''from microbit import *
 import radio
