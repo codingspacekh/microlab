@@ -58,8 +58,11 @@ export function useEditorLook(api: MicrolabApi): [EditorLook, (l: EditorLook) =>
 }
 
 /** What the code panel carries for the look: its theme, the size and the code font as CSS variables (the font is the
- *  panel's --mono: the editor, its tabs, the console and its prompt all follow it). */
-export const lookAttrs = (l: EditorLook) => ({ 'data-theme': l.theme, style: { '--code-size': `${l.size}px`, '--mono': familyOf(l.font) } as CSSProperties });
+ *  panel's --mono: the editor, its tabs, the console and its prompt all follow it). No ligatures (the teacher,
+ *  2026-12-09): >=, <=, != and -> stay the two characters a student types, in every code font. */
+export const lookAttrs = (l: EditorLook) => ({ 'data-theme': l.theme, style: {
+  '--code-size': `${l.size}px`, '--mono': familyOf(l.font), fontVariantLigatures: 'none', fontFeatureSettings: '"liga" 0, "calt" 0',
+} as CSSProperties });
 
 export function EditorPrefs({ look, onLook }: { look: EditorLook; onLook: (l: EditorLook) => void }) {
   const [open, setOpen] = useState(false);
