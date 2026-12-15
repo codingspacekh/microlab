@@ -6,7 +6,7 @@ How MicroLab is built, **in what order**, and **how each part is proven to work*
 - System design (processes, engine, board layer, file format): [`02-architecture.md`](02-architecture.md)
 - UI prototype: [`../design/screens/index.html`](../design/screens/index.html)
 
-*Revision 22 (2026-12-16): **v1.3.1** — M16 released, the number the teacher's (*"set version 1.3.1 instead"*); CI green on Windows and both Macs; the teacher's try on the computers not reported before it.*
+*Revision 22 (2026-12-16): **v1.3.1** — M16 released, the number the teacher's (*"set version 1.3.1 instead"*); CI green on Windows and both Macs; the teacher tried it (*"i already tried it, it worked fine"*).*
 
 *Revision 21 (2026-12-16): **M16 Half the screen, and Recent** (requirements Rev 21, F-128, N-13, Q48–Q49), the teacher's two fixes after 1.3.0: a project taken off the Recent list, or the whole list cleared — the list only; MicroLab's window from 900 × 600, to sit beside a browser on half a 1920 × 1080 screen. Design 40, 41, 41b approved the same day.*
 
@@ -804,4 +804,4 @@ connection problem says how to fix it.
 | M13 Teacher mode & exams *(Rev 14)* | 📝 Planned — after `v1.0.0` (Q28); step 2b (Resend, the form) optional, whenever the teacher sets it up (Rev 15); the design (screens 35–36d) approved 2026-11-10 ([acceptance](acceptance/M13.md)) | | |
 | M14 Two micro:bits by radio *(Rev 17)* | ✅ Gate passed 2026-12-09 (the teacher) — all seven slices (the radio between two runs, micro:bit 2 in the project, two runs, the canvas, the card and the waves, Send to board, nobody to hear it); the design (screens 38, 38b, 38c) approved 2026-11-18; released with three fixes (Rev 18: double-click a `.mlab`, Show the project in Finder / Explorer, no ligatures) ([acceptance](acceptance/M14.md)) | 2026-12-09 | `v1.2.0` |
 | M15 Run with Python 3 in a micro:bit project *(Rev 19)* | ✅ Released 2026-12-15 — the design (screens 39, 39b, 39c) approved 2026-12-09 with the teacher's answers (Q43–Q47); all six slices built on `dev` 2026-12-09; the teacher's try on a Mac 2026-12-15, with the micro:bit folding away for a Python 3 file; the Windows lesson left as it is (the teacher's call) ([acceptance](acceptance/M15.md)) | 2026-12-15 | `v1.3.0` |
-| M16 Half the screen, and Recent *(Rev 21)* | ✅ Released 2026-12-16 — the design (screens 40, 41, 41b) approved the same day with the teacher's answers (Q48, Q49); all three slices built; CI green on Windows and both Macs; the teacher's try not reported before the release ([acceptance](acceptance/M16.md)) | 2026-12-16 | `v1.3.1` |
+| M16 Half the screen, and Recent *(Rev 21)* | ✅ Released 2026-12-16 — the design (screens 40, 41, 41b) approved the same day with the teacher's answers (Q48, Q49); all three slices built; CI green on Windows and both Macs; the teacher's try: *"it worked fine"* ([acceptance](acceptance/M16.md)) | 2026-12-16 | `v1.3.1` |
