@@ -1,3 +1,4 @@
+import { BOARD_MODULES as MICROBIT_MODULES, usesTheBoard } from '../python3/board-modules';
 import {
   BUILTINS, capitalsOf, closest, editDistance, namesMade, syntax, typeWord,
   type ErrorInfo, type Explanation,
@@ -17,6 +18,9 @@ export interface Python3Context {
   file: string;
   /** The line typed at >>>, when the error is in '<stdin>'. */
   typed?: string;
+  /** M15 (F-127): a micro:bit project's file run with Python 3 — the project's files and what Python printed of the
+   *  error, for There's no micro:bit in Python 3. */
+  microbit?: { files: Record<string, string | Uint8Array>; traceback: string };
 }
 
 /** Modules of Python's own that students use (an import of one close to these is a slip). */
@@ -222,6 +226,7 @@ export function explainPython3(error: ErrorInfo, ctx: Python3Context): Explanati
       if ((m = /No module named '([\w.]+)'/.exec(msg))) {
         const name = m[1]!;
         const top = name.split('.')[0]!;
+        if (ctx.microbit && MICROBIT_MODULES.includes(top)) return noMicrobit(top, ctx.file, ctx.microbit);
         if (BOARD_MODULES.includes(top)) return at(`\`${top}\` is MicroPython's, for boards — it isn't in Python 3 on a computer. A program for a micro:bit, a Pico W or an ESP32 goes in a project: open the workspace from the Start page and choose the board.`);
         const near = closest(top, STDLIB);
         if (near) return at(`There is no module \`${top}\`${on}. Did you mean \`${near}\`? Module names are lower-case.`);
@@ -301,3 +306,23 @@ const TYPE_WORDS_SHORT: Record<string, string> = {
   str: 'Text (a str)', int: 'A whole number (an int)', float: 'A decimal number (a float)', list: 'A list', dict: 'A dictionary', tuple: 'A tuple',
   bool: '`True` / `False`', function: 'A function', module: 'A module',
 };
+
+/** There's no micro:bit in Python 3 (M15, screen 39c): the file run, the one that uses the micro:bit (from the
+ *  traceback's last frame, read in the project's files), Go to its line, Run it on the micro:bit. */
+function noMicrobit(module: string, entry: string, mb: NonNullable<Python3Context['microbit']>): Explanation {
+  const frames = [...mb.traceback.matchAll(/File "([^"]+)", line (\d+)/g)].map((m) => ({ file: m[1]!, line: Number(m[2]) }))
+    .filter((f) => typeof mb.files[f.file] === 'string');
+  const first = frames[0];
+  const last = frames.at(-1);
+  const after = ' Python 3 runs on this computer, which has no micro:bit display, buttons or radio.';
+  const head = { type: 'ModuleNotFoundError', heading: "There's no micro:bit in Python 3.", action: { kind: 'run-on-microbit' as const, label: `Run ${base(entry)} on the micro:bit` } };
+  if (!first || !last) return { ...head, text: `\`${base(entry)}\` reaches the micro:bit (\`${module}\`).${after}`, file: entry };
+  const text = mb.files[last.file] as string;
+  const use = usesTheBoard(text);
+  // the module is reached through a file that isn't the project's (a library): where the project's code goes there
+  if (!use) return { ...head, text: `\`${base(entry)}\` reaches the micro:bit (\`${module}\`) through its line ${first.line}.${after}`, file: first.file, line: first.line, goLabel: `Go to line ${first.line}` };
+  const { line, text: shown } = use;
+  const uses = `\`${last.file}\` uses the micro:bit: \`${shown}\`, its line ${line}.`;
+  const said = last.file === first.file ? uses : `\`${first.file}\` imports \`${frames[1]!.file}\` (line ${first.line}), and ${uses}`;
+  return { ...head, text: said + after, file: last.file, line, goLabel: last.file === entry ? `Go to line ${line}` : `Go to ${last.file}, line ${line}` };
+}

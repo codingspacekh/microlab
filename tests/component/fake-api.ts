@@ -5,7 +5,7 @@ import type { MicrolabApi, PyCompletion, PyEvent, PyLibrary, PyPlace, PySignatur
 /** The preload's API for component tests: settings in memory, file choosers that answer as told, the app's close;
  *  the recent list and the recovery copy in memory, starting as `start` says (M5.7). */
 /** The fake API, and (M12) what the Python 3 session would tell the window: `emitPy` sends it an event. */
-export type FakeApi = MicrolabApi & { emitPy: (e: PyEvent) => void; disk: Map<string, string | null>; emitUpdates: (patch: Partial<UpdateState>) => void };
+export type FakeApi = MicrolabApi & { emitPy: (e: PyEvent) => void; /** M15: what a micro:bit project's Python 3 session would tell the window. */ emitBoardPy: (e: PyEvent) => void; disk: Map<string, string | null>; emitUpdates: (patch: Partial<UpdateState>) => void };
 /** Updates as the main process says them (M11): off until a test says otherwise. */
 export const UPDATES_OFF: UpdateState = { mode: 'off', current: '0.12.0', status: 'idle', version: null, notes: [], percent: 0, checkedAt: null, error: null, autoDownload: false, updatedTo: null, updatedNotes: [], dmg: null };
 /** Where new projects start (M12 Rev 11): MicroLab's folder in Documents. */
@@ -32,6 +32,7 @@ export function fakeApi(project: Partial<MicrolabApi['project']> = {}, start: { 
   const pipHandlers = new Set<(t: string) => void>();
   const stored: Record<string, unknown> = {};
   const pyHandlers = new Set<(e: PyEvent) => void>();
+  const boardPyHandlers = new Set<(e: PyEvent) => void>();
   let updates: UpdateState = { ...UPDATES_OFF };
   const updateHandlers = new Set<(s: UpdateState) => void>();
   const now = async () => updates;
@@ -134,6 +135,14 @@ export function fakeApi(project: Partial<MicrolabApi['project']> = {}, start: { 
       complete: vi.fn<(at: PyPlace) => Promise<PyCompletion[]>>(async () => []),
       signature: vi.fn<(at: PyPlace) => Promise<PySignature | null>>(async () => null),
       onEvent: vi.fn((h: (e: PyEvent) => void) => { pyHandlers.add(h); return () => { pyHandlers.delete(h); }; }),
+      board: {
+        run: vi.fn<(files: Record<string, string | Uint8Array>, entry: string) => Promise<{ ok: true; version: string } | { ok: false; message: string }>>(async () => ({ ok: true as const, version: '3.13.18' })),
+        line: vi.fn(async () => {}),
+        interrupt: vi.fn(async () => {}),
+        stop: vi.fn(async () => {}),
+        shellComplete: vi.fn<(text: string) => Promise<string[]>>(async () => []),
+        onEvent: vi.fn((h: (e: PyEvent) => void) => { boardPyHandlers.add(h); return () => { boardPyHandlers.delete(h); }; }),
+      },
       libs: {
         list: vi.fn(async () => installed),
         lookUp: vi.fn(async (name: string) => ({ ok: true as const, name, version: '2.32.5', summary: 'Python HTTP for Humans.' })),
@@ -149,6 +158,7 @@ export function fakeApi(project: Partial<MicrolabApi['project']> = {}, start: { 
       },
     },
     emitPy: (e) => { for (const h of [...pyHandlers]) h(e); },
+    emitBoardPy: (e) => { for (const h of [...boardPyHandlers]) h(e); },
     disk,
     emitUpdates: (patch) => { updates = { ...updates, ...patch }; for (const h of [...updateHandlers]) h(updates); },
   };

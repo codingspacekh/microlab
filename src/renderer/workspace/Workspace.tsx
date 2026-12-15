@@ -5,11 +5,13 @@ import { printNames } from '@lib/plot';
 import type { CheckItem } from '@lib/project';
 import { addMicrobit, boardData, completeAt, EMPTY_HISTORY, microbitsOf, PART_KINDS, radioAlone, record, usesRadio, type History } from '@lib/editor';
 import { MICROBIT2_FILE } from '@lib/project';
-import { microbitAlone, onGpioBoard, spaceNote, type ProjectDoc } from '@lib/project';
+import { microbitAlone, onGpioBoard, runsWithPython3, spaceNote, type ProjectDoc } from '@lib/project';
 import { Console, type BoardConsoleView, type ConsoleTab } from '../console/Console';
 import { CodeEditor } from '../editor/CodeEditor';
 import { EditorPrefs, lookAttrs, useEditorLook } from '../editor/EditorPrefs';
 import type { RunState } from '../app/useRun';
+import type { PyRunState } from '../python3/usePython';
+import { PyLogo } from '../python3/PyLogo';
 import { Divider } from '../ui/Divider';
 import { Icon } from '../ui/Icon';
 import { TextField } from '../ui/TextField';
@@ -101,6 +103,17 @@ export interface WorkspaceProps {
   /** A way into Learn (M8, F-44): a part's page, by its id — from the parts panel, a part on the canvas (right-click),
    *  the inspector, a fault's card. */
   onLearn?: (page: string) => void;
+  /** M15 (F-127, screen 39b): a file run with Python 3 — its shell in the Console's place, while it runs or waits at
+   *  >>>; `running`: the micro:bit stays still, faded, with a note. */
+  python3?: {
+    state: PyRunState;
+    running: boolean;
+    onType: (text: string) => void;
+    onClear: () => void;
+    onClearPlot: () => void;
+    complete: (line: string, pos: number) => Promise<{ from: number; options: string[] }>;
+    onRunOnMicrobit: (file: string) => void;
+  };
 }
 
 /** Edits of one value of one thing within this long are one undo step (a stepper held, a value typed). */
@@ -113,7 +126,7 @@ const IDLE_RUN: Pick<RunState, 'parts' | 'board'> = { parts: {}, board: { pins: 
 
 export function Workspace({
   api, width: fixed, doc, onChange, run, running, onInput, onRadio, second, firstRunning = running, radioNotes = [], onStop, onClearConsole, board: realBoard, consoleTab, consoleSplit, onConsoleTab, banner, onType, onSoftReset,
-  onReplace, onClearFaults, onClearPlot, check, history = EMPTY_HISTORY, onHistory, onUndo, onRedo, file = 'main.py', onFile, runFile = file, onLearn,
+  onReplace, onClearFaults, onClearPlot, check, history = EMPTY_HISTORY, onHistory, onUndo, onRedo, file = 'main.py', onFile, runFile = file, onLearn, python3,
 }: WorkspaceProps) {
   const { ref, width } = useWidth(fixed);
   const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT);
@@ -137,12 +150,25 @@ export function Workspace({
   conRef.current = con;
   // the board's side (the teacher, 2026-11-09): folded away for code alone — its button, Ctrl+B / ⌘B; a run, or the
   // check before one, brings it back so the board is seen (the choice stays for next time)
-  const board = useBoardPanel(api);
+  const kept = useBoardPanel(api);
+  useEffect(() => {
+    if (running || check?.open) kept.show();
+  }, [running, check?.open, kept]);
+  // M15 gate (the teacher, 2026-12-15): a file that runs with Python 3 never uses the micro:bit — the board folds away
+  // while Run names it, and comes back for a micro:bit file or run; its button brings it back for that file, for now
+  const [peek, setPeek] = useState<string | null>(null);
+  useEffect(() => setPeek(null), [runFile]);
+  const python3Fold = runsWithPython3(doc, runFile) && !running && !check?.open && peek !== runFile;
+  const board = {
+    shown: kept.shown && !python3Fold,
+    choose: (next: boolean) => {
+      if (!runsWithPython3(doc, runFile)) { kept.choose(next); return; }
+      if (next && !kept.shown) kept.choose(true);
+      setPeek(next ? runFile : null);
+    },
+  };
   const boardRef = useRef(board);
   boardRef.current = board;
-  useEffect(() => {
-    if (running || check?.open) board.show();
-  }, [running, check?.open, board]);
   const sideRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
@@ -357,7 +383,13 @@ export function Workspace({
           <Icon name="grid" size={20} />Parts
         </button>
       </nav>
-      <section className={partsOpen ? 'canvas with-drawer' : 'canvas'} aria-label="Circuit" style={{ '--drawer': `${partsPx}px` } as React.CSSProperties}>
+      <section className={`${partsOpen ? 'canvas with-drawer' : 'canvas'}${python3?.running ? ' still' : ''}`} aria-label="Circuit" style={{ '--drawer': `${partsPx}px` } as React.CSSProperties}>
+        {python3?.running && (
+          <div className="float card pynote" role="note" aria-label="Python 3 is running">
+            <PyLogo size={22} />
+            <div><b>Python 3 is running {python3.state.file}, on this computer</b><p>The micro:bit isn't running: its display, buttons and pins wait for a file that runs with MicroPython.</p></div>
+          </div>
+        )}
         <Canvas project={project} onChange={(p) => setProject(p)} placing={placing} onPlacing={setPlacing} selection={selection} onSelect={setSelection}
           running={running} outputs={running || run.ended ? run : IDLE_RUN} onInput={onInput} onRadio={onRadio}
           onAddMicrobit={addSecond} radioNotes={radioNotes} radioAlone={alone}
@@ -473,9 +505,9 @@ export function Workspace({
           <div className="tabs" role="tablist" aria-label="Files">
             {shownTabs.map((p) => (
               <span key={p} className={p === editing ? 'ftab on' : 'ftab'}>
-                <button type="button" role="tab" aria-selected={p === editing} title={p} onClick={() => onFile?.(p)}
+                <button type="button" role="tab" aria-selected={p === editing} title={runsWithPython3(doc, p) ? `${p} runs with Python 3` : p} onClick={() => onFile?.(p)}
                   ref={p === editing ? (el) => el?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }) : undefined}>
-                  <Icon name="file" size={14} /> <span className="fname">{p.split('/').pop()}</span>{p.startsWith('lib/') && <>{' '}<span className="libtag">library</span></>}
+                  {runsWithPython3(doc, p) ? <PyLogo size={14} /> : <Icon name="file" size={14} />} <span className="fname">{p.split('/').pop()}</span>{p.startsWith('lib/') && <>{' '}<span className="libtag">library</span></>}
                 </button>
                 {shownTabs.length > 1 && (
                   <button type="button" className="x" aria-label={`Close ${p}`} title="Close" onClick={() => closeTab(p)}><Icon name="x" size={12} /></button>
@@ -546,22 +578,35 @@ export function Workspace({
         )}
         {con.shown && (
         <div className="sideconsole" style={{ flexBasis: `${Math.round(con.size * 100)}%` }}>
-        <Console chunks={run.console} running={second ? firstRunning : running} entry={second && run.console.length ? entryOf(run) : runFile} onClear={onClearConsole} board={realBoard} split={consoleSplit}
-          {...(second ? { partner: { chunks: second.state.console, entry: second.state.console.length ? entryOf(second.state) : secondFile, running: second.state.status !== 'idle', repl: !!second.state.repl, onType: (t: string) => second.type(t), onClear: second.clear } } : {})}
-          tab={sideTab ?? consoleTab} onTab={(t: ConsoleTab) => { setSideTab(t === 'plot' || t === 'problems' ? t : null); if (t === 'sim' || t === 'board') onConsoleTab?.(t); }}
-          {...(run.plot ? { plot: { data: run.plot, names: plotNames, ...(run.startedAt ? { startedAt: run.startedAt } : {}), onClear: () => onClearPlot?.() } } : {})}
-          problems={{ cards: problemItems, onShow: show, ...(onReplace ? { onReplace } : {}), onClear: () => onClearFaults?.() }}
-          repl={run.repl} onType={onType} onSoftReset={onSoftReset} onGoTo={goToLine}
-          complete={(line, pos) => {
-            // as the editor offers them, after main.py's code: its imports and names count
-            const code = `${text(doc.files['main.py'])}\n`;
-            const r = completeAt(project.board, code + line, code.length + pos);
-            return r ? { from: r.from - code.length, options: r.options.map((o) => o.label) } : null;
-          }}
-          headEnd={(
-            <button type="button" className="btn ghost sm icon" aria-label="Hide the console" title={`Hide the console (${MOD_KEY}J)`}
-              onClick={() => setCon({ ...con, shown: false })}><Icon name="x" size={14} /></button>
-          )} />
+        {python3 ? (
+          <Console name="Shell · Python 3" chunks={python3.state.console} running={python3.state.status !== 'idle'} entry={python3.state.file ?? runFile}
+            onClear={python3.onClear} idleText="What the program prints, and its errors, come here — and after it, >>> with its names."
+            tab={sideTab === 'plot' ? 'plot' : 'sim'} onTab={(t: ConsoleTab) => setSideTab(t === 'plot' ? 'plot' : null)}
+            plot={{ data: python3.state.plot, names: null, ...(python3.state.startedAt ? { startedAt: python3.state.startedAt } : {}), onClear: python3.onClearPlot }}
+            repl={python3.state.repl} onType={python3.onType} onGoTo={goToLine} complete={python3.state.repl ? python3.complete : undefined}
+            onWhyAction={() => python3.onRunOnMicrobit(python3.state.file ?? runFile)}
+            headEnd={(
+              <button type="button" className="btn ghost sm icon" aria-label="Hide the console" title={`Hide the console (${MOD_KEY}J)`}
+                onClick={() => setCon({ ...con, shown: false })}><Icon name="x" size={14} /></button>
+            )} />
+        ) : (
+          <Console chunks={run.console} running={second ? firstRunning : running} entry={second && run.console.length ? entryOf(run) : runFile} onClear={onClearConsole} board={realBoard} split={consoleSplit}
+            {...(second ? { partner: { chunks: second.state.console, entry: second.state.console.length ? entryOf(second.state) : secondFile, running: second.state.status !== 'idle', repl: !!second.state.repl, onType: (t: string) => second.type(t), onClear: second.clear } } : {})}
+            tab={sideTab ?? consoleTab} onTab={(t: ConsoleTab) => { setSideTab(t === 'plot' || t === 'problems' ? t : null); if (t === 'sim' || t === 'board') onConsoleTab?.(t); }}
+            {...(run.plot ? { plot: { data: run.plot, names: plotNames, ...(run.startedAt ? { startedAt: run.startedAt } : {}), onClear: () => onClearPlot?.() } } : {})}
+            problems={{ cards: problemItems, onShow: show, ...(onReplace ? { onReplace } : {}), onClear: () => onClearFaults?.() }}
+            repl={run.repl} onType={onType} onSoftReset={onSoftReset} onGoTo={goToLine}
+            complete={(line, pos) => {
+              // as the editor offers them, after main.py's code: its imports and names count
+              const code = `${text(doc.files['main.py'])}\n`;
+              const r = completeAt(project.board, code + line, code.length + pos);
+              return r ? { from: r.from - code.length, options: r.options.map((o) => o.label) } : null;
+            }}
+            headEnd={(
+              <button type="button" className="btn ghost sm icon" aria-label="Hide the console" title={`Hide the console (${MOD_KEY}J)`}
+                onClick={() => setCon({ ...con, shown: false })}><Icon name="x" size={14} /></button>
+            )} />
+        )}
         </div>
         )}
       </section>

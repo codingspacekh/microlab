@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NewProjectBoard } from '@lib/boards';
-import { checkBeforeRun, onGpioBoard, runTarget, type ProjectDoc } from '@lib/project';
-import { boardData, EMPTY_HISTORY, redo, undo, type History } from '@lib/editor';
+import { checkBeforeRun, dropBoardFiles, onGpioBoard, python3Problem, runsWithPython3, runTarget, setRunsWith, type ProjectDoc, type RunsWith } from '@lib/project';
+import { boardData, EMPTY_HISTORY, record, redo, undo, type History } from '@lib/editor';
 import { faultCards, faultSummary, stoppedBy } from '@lib/circuit';
 import { Icon, Logo } from '../ui/Icon';
 import { Dialog } from '../ui/Dialog';
@@ -99,6 +99,11 @@ export function App({ api, width, startRun, audio }: AppProps) {
   const controls = useHash() === '#controls';
   // M14 (F-126): the project's board — and micro:bit 2, when the project has one — each with its own sound
   const sim = useRuns(startRun);
+  // M15 (F-127, screens 39–39c): a micro:bit project's file run with Python 3 — its own session; while it runs, or
+  // waits at >>>, the Console is its shell, until the next run on the micro:bit brings the board's console back
+  const boardPy = usePython(api, 'board');
+  const [shell, setShell] = useState<'board' | 'python3'>('board');
+  const py3Busy = boardPy.state.status !== 'idle';
   const sound = useSound(api, sim.state, audio);
   useSound(api, sim.second?.state ?? IDLE_STATE, audio);
   // real boards on USB (F-55): what the main process sees, the one chosen last
@@ -160,6 +165,9 @@ export function App({ api, width, startRun, audio }: AppProps) {
     setChecking(null);
     setOpen((cur) => (cur ? { ...cur, lastRun: entry } : cur));
     if (open.doc !== open.saved) keepCopy(open);   // a run is a moment worth keeping (F-03)
+    // M15: one run at a time — Python 3's ends (its >>> too), and the Console is the board's again
+    if (boardPy.isLive()) boardPy.stop();
+    setShell('board');
     // M11.8: the simulator, the real board, or both (F-125)
     if (place.sim) sim.run(open.doc, entry, boardOf(open));
     else if (running) sim.stop();
@@ -169,6 +177,33 @@ export function App({ api, width, startRun, audio }: AppProps) {
   const stopAll = () => {
     if (running) sim.stop();
     if (boardRun) stopBoard(boardRun.id);
+    if (py3Busy) boardPy.stop();
+  };
+  /** M15 (F-127, screen 39b): the file run with Python 3, in a copy of the project's files — the micro:bit stopped first. */
+  const runPython3 = (entry: string) => {
+    if (!open) return;
+    setChecking(null);
+    if (running) sim.stop();
+    if (boardRun) stopBoard(boardRun.id);
+    setOpen((cur) => (cur ? { ...cur, lastRun: entry } : cur));
+    if (open.doc !== open.saved) keepCopy(open);
+    setShell('python3');
+    boardPy.runProject(open.doc.files, entry);
+  };
+  /** Which Python the file Run names runs with (Q44): one undo step, kept in the project. */
+  const chooseRunsWith = (how: RunsWith) => setOpen((cur) => {
+    if (!cur) return cur;
+    const doc = setRunsWith(cur.doc, target, how);
+    return doc === cur.doc ? cur : { ...cur, doc, history: record(cur.history ?? EMPTY_HISTORY, cur.doc.project), savedNote: undefined };
+  });
+  /** There's no micro:bit in Python 3 (screen 39c): set back to MicroPython, and run on the micro:bit. */
+  const runOnMicrobit = (entry: string) => {
+    setOpen((cur) => {
+      if (!cur) return cur;
+      const doc = setRunsWith(cur.doc, entry, 'micropython');
+      return doc === cur.doc ? cur : { ...cur, doc, history: record(cur.history ?? EMPTY_HISTORY, cur.doc.project), savedNote: undefined };
+    });
+    runNow(entry);
   };
   /** Stop for a board: its program — and a run of Run's that is still copying its files is called off. */
   const stopBoard = (id: string) => {
@@ -177,6 +212,7 @@ export function App({ api, width, startRun, audio }: AppProps) {
   };
   const runFile = (entry: string) => {
     if (!open) return;
+    if (runsWithPython3(open.doc, entry)) { runPython3(entry); return; }
     if (checkOn && checkOf(open, entry).length > 0) {
       setChecking(entry);
       setChecked(true);
@@ -184,18 +220,24 @@ export function App({ api, width, startRun, audio }: AppProps) {
     }
     runNow(entry);
   };
+  const targetPy3 = !!open && runsWithPython3(open.doc, target);
+  const microbitProject = projectBoard.startsWith('microbit');
   const runControls: RunControls = {
-    // running on the board alone (M11.8): the top bar shows it running as the simulator's run does
-    state: running || !boardRun ? sim.state : { status: 'running', startedAt: boardRun.startedAt },
+    // running on the board alone (M11.8): the top bar shows it running as the simulator's run does; Python 3's (M15)
+    state: py3Busy ? boardPy.state : running || !boardRun ? sim.state : { status: 'running', startedAt: boardRun.startedAt },
     target,
-    where,
+    where: py3Busy || (targetPy3 && !running && !boardRun) ? 'Python 3' : where,
     runOn: { value: runOn, onChange: chooseRunOn, want: WANT[projectBoard] ?? 'board', ...(fittingName ? { board: fittingName } : {}) },
+    ...(microbitProject && open && /\.py$/i.test(target) ? {
+      runsWith: { file: target, value: targetPy3 ? 'python3' as const : 'micropython' as const, onChange: chooseRunsWith, problem: python3Problem(open.doc, target) },
+    } : {}),
     onRun: () => runFile(target),
     onRunMain: () => runFile('main.py'),
     checkOn,
     onCheckOn: turnCheck,
     onStop: stopAll,
     onRestart: () => {
+      if (py3Busy) { runPython3(boardPy.state.file ?? target); return; }
       if (running) sim.restart(() => latest.current!.doc);
       if (boardRun) void runOnBoard(boardRun.id, boardRun.entry, running);
     },
@@ -207,8 +249,12 @@ export function App({ api, width, startRun, audio }: AppProps) {
 
   const show = (o: Omit<OpenProject, 'key' | 'saved'>) => {
     sim.reset();
-    setOpen({ ...o, key: ++opened, saved: o.doc });
-    setNotice(null);
+    if (boardPy.isLive()) boardPy.stop();
+    setShell('board');
+    // M15 (screen 39c): a file set to Python 3 that now uses the micro:bit runs on it again — said, and to be saved
+    const { doc, dropped } = dropBoardFiles(o.doc);
+    setOpen({ ...o, doc, key: ++opened, saved: o.doc });
+    setNotice(dropped.length ? `${dropped.join(' and ')} ${dropped.length === 1 ? 'uses' : 'use'} the micro:bit now, so ${dropped.length === 1 ? 'it runs' : 'they run'} on the micro:bit again.` : null);
     setMode('workspace');
   };
   /** A new board project (Rev 11, screen 31e): its name and place asked first; it is saved from the start. */
@@ -494,7 +540,7 @@ export function App({ api, width, startRun, audio }: AppProps) {
     }
     // a board's run (M11.6): F5 runs the file Run names (the check first, as the button does); Shift+F5 stops it
     if (f5 && e.shiftKey) { e.preventDefault(); stopAll(); return; }
-    if (f5) { e.preventDefault(); if (open && !running && !boardRun) runFile(target); return; }
+    if (f5) { e.preventDefault(); if (open && !running && !boardRun && !py3Busy) runFile(target); return; }
     if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === 's' && latest.current) { e.preventDefault(); void save(e.shiftKey); }
@@ -650,6 +696,15 @@ export function App({ api, width, startRun, audio }: AppProps) {
         second={sim.second} firstRunning={sim.first.status !== 'idle'} radioNotes={sim.radio} onStop={sim.stop}
         onType={sim.type} onSoftReset={() => sim.restart(() => latest.current!.doc)} onLearn={openLearn}
         onReplace={sim.replace} onClearFaults={sim.clearFaults} onClearPlot={sim.clearPlot}
+        {...(shell === 'python3' ? { python3: {
+          state: boardPy.state, running: py3Busy || boardPy.state.repl, onType: boardPy.type, onClear: boardPy.clear, onClearPlot: boardPy.clearPlot,
+          complete: (line: string, pos: number) => {
+            // Tab at >>> (F-92): what finishes the name before the cursor, from the program's own names
+            const typed = /[\w.]*$/.exec(line.slice(0, pos))![0];
+            return api.python3.board.shellComplete(typed).then((options) => ({ from: pos - typed.length, options }));
+          },
+          onRunOnMicrobit: runOnMicrobit,
+        } } : {})}
         check={{ items: checkItems, open: !!checking && !running, enabled: checkOn, onEnabled: turnCheck,
           onRunAnyway: () => runNow(checking ?? target), onCancel: () => setChecking(null) }}
         consoleTab={bc.tab} onConsoleTab={bc.setTab} consoleSplit={runOn === 'both' && !!bc.shown}
@@ -707,7 +762,7 @@ export function App({ api, width, startRun, audio }: AppProps) {
       {notice && <Notice text={notice} onDismiss={() => setNotice(null)} />}
       {page}
       <UpdateNote api={api} {...updates} onRestart={restartAndUpdate} />
-      {mode === 'python' ? <PyStatusBar api={api} run={pyRun.state} libraries={libCount} /> : <StatusBar api={api} project={open && mode === 'workspace' ? open : null} run={sim.state} board={boardRuns} sound={sound}
+      {mode === 'python' ? <PyStatusBar api={api} run={pyRun.state} libraries={libCount} /> : <StatusBar api={api} project={open && mode === 'workspace' ? open : null} run={sim.state} board={py3Busy && boardPy.state.file ? `Python 3 is running ${boardPy.state.file}` : boardRuns} sound={sound}
         check={{ count: checkItems.length, asking: !!checking && !running }} />}
       <div className="toasts">
         {sent && (
@@ -827,6 +882,9 @@ interface RunControls {
   where?: string;
   /** Run on (M11.8, F-125, screen 37): the choice in Run's ⌄ menu; `board`: the fitting board plugged in, by name. */
   runOn?: { value: RunOn; onChange: (v: RunOn) => void; board?: string; want: string };
+  /** M15 (F-127, screens 39, 39c): which Python the file runs with — a micro:bit project's .py file; `problem`: why
+   *  it can't be Python 3. */
+  runsWith?: { file: string; value: RunsWith; onChange: (v: RunsWith) => void; problem: string | null };
 }
 
 const MOD = typeof navigator !== 'undefined' && /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl+';
@@ -917,8 +975,12 @@ function RunBox({ run }: { run: RunControls }) {
           </button>
           {run.onRunMain && (
             <MenuButton label="More ways to run" className="split" items={[
-              ...(run.runOn ? runOnItems(run.runOn) : []),
-              { label: 'Run main.py', icon: 'play', separated: !!run.runOn, description: 'As when the board is switched on: main.py is the file a board runs by itself.', onSelect: run.onRunMain },
+              ...(run.runsWith ? runsWithItems(run.runsWith) : []),
+              ...(run.runsWith?.value === 'python3'
+                ? [{ group: 'Run on', label: `Not for ${run.runsWith.file.split('/').pop()}`, separated: true, disabled: true, onSelect: () => {},
+                    description: 'Python 3 runs it on this computer, not on a micro:bit.' }]
+                : run.runOn ? runOnItems(run.runOn).map((it, i) => (i === 0 && run.runsWith ? { ...it, separated: true } : it)) : []),
+              { label: 'Run main.py', icon: 'play', separated: !!run.runOn || !!run.runsWith, description: 'As when the board is switched on: main.py is the file a board runs by itself.', onSelect: run.onRunMain },
               { label: 'Check before running', checked: !!run.checkOn, onSelect: () => run.onCheckOn?.(!run.checkOn),
                 description: 'Run first looks for a leg alone in its column, a wire that ends where nothing is, a pin the code uses with nothing on it.' },
             ]} />
@@ -935,6 +997,18 @@ function RunBox({ run }: { run: RunControls }) {
       <button type="button" className="btn icon" onClick={run.onRestart} disabled={status === 'stopping'} title="Restart" aria-label="Restart"><Icon name="restart" /></button>
     </div>
   );
+}
+
+/** Run's ⌄ menu in a micro:bit project, its first group (M15, F-127, screens 39, 39c): which Python the file runs with. */
+function runsWithItems(r: NonNullable<RunControls['runsWith']>): MenuItem[] {
+  const name = r.file.split('/').pop()!;
+  return [
+    { group: `${name} runs with`, label: 'MicroPython · on the micro:bit', radio: true, checked: r.value === 'micropython', onSelect: () => r.onChange('micropython'),
+      description: 'The simulated micro:bit runs it, as every file of a micro:bit project.' },
+    { label: 'Python 3 · on this computer', radio: true, checked: r.value === 'python3', disabled: !!r.problem && r.value !== 'python3', onSelect: () => r.onChange('python3'),
+      description: r.problem && r.value !== 'python3' ? r.problem
+        : "MicroLab's Python 3.13, as in a Python 3 project: input(), turtle, tkinter, the libraries installed. The micro:bit stays still. Kept for this file." },
+  ];
 }
 
 /** Run's ⌄ menu, its first group (M11.8, F-125, screen 37): where Run runs. The board choices need the project's board. */

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>39 Run with Python 3</title>
+{{include:head}}
+<style>
+.ftabs a .py { display: inline-flex; }
+.runmenu .mi.dis b { color: var(--tx-3); }
+</style>
+</head>
+<body>
+<!--@PROJECT: Times tables-->
+<!--@PROJECT_SUB: BBC micro:bit V2 · saved just now-->
+<!--@BOARD: BBC micro:bit V2-->
+<!--@BOARD_PIC: {{part:microbit:bp}}-->
+<!--@RUNBOX: <div class="runbox"><span class="runsplit"><button class="btn run">{{i:play:s14}} Run quiz.py <span class="where">· Python 3</span></button><button class="btn run on" title="More ways to run">{{i:chevd:s14}}</button></span><button class="btn icon disabled" title="Stop">{{i:stop:s14}}</button></div>-->
+<!--@FILES: <a>{{i:file:s14}} main.py</a><a>{{i:file:s14}} helpers.py</a><a class="on" title="quiz.py runs with Python 3">{{pyfig:logo:14}} quiz.py</a>-->
+<!--@EDITOR: {{code:quiz}}-->
+<!--@COUNTS: micro:bit + 2 parts · 2 wires-->
+<!--@CTABS: <a class="on">{{i:term:s14}} Console</a><a>{{i:plot:s14}} Plotter</a><a>{{i:warn:s14}} Problems</a>-->
+<!--@CONSOLE: <div class="cbody"><span class="sys">MicroPython v2.1.2 on micro:bit V2 (simulated)</span>
+</div><div class="prompt"><b>&gt;&gt;&gt;</b><span class="blink">|</span></div>-->
+<p class="frame-label"><b>39 · Run with Python 3</b> (Rev 20, F-127; the teacher: <i>"prepare to run basic python script in microbit project"</i>) — a micro:bit project with a plain Python file, <code>quiz.py</code> (<code>input()</code>, <code>random</code>, a helper from <code>helpers.py</code>, no micro:bit). Run's ⌄ menu now starts with <b>quiz.py runs with</b>: <i>MicroPython · on the micro:bit</i> — as every file runs today — or <b>Python 3 · on this computer</b>, MicroLab's own Python 3.13 (the Python 3 screen's). It is <b>kept for that file</b> in the <code>.mlab</code> (Q44): F5 runs it the same way next time; the other files are not changed. A file that runs with Python 3 has <b>the Python logo on its tab</b>, and Run says so: <b>▶ Run quiz.py · Python 3</b>. <i>Run on</i> (F-125) does not apply to it and says why. A file that uses the micro:bit can't be set to Python 3 (39c). <b>micro:bit projects only</b> (Q43, the teacher): a Pico W or ESP32 project's menu is as it is</p>
+<div class="frame">
+  {{include:topbar}}
+  <div class="ws">
+    {{include:parts-panel}}
+    <div class="canvas"><div class="stage">{{scene:mbitalone}}</div>{{include:ctools}}</div>
+    {{include:side}}
+  </div>
+  {{include:statusbar}}
+  <div class="float menu static runmenu" style="position:absolute;right:466px">
+    <div class="mg">quiz.py runs with</div>
+    <div class="mi"><span class="radio"></span><span><b>MicroPython · on the micro:bit</b><small>The simulated micro:bit runs it, as every file of a micro:bit project.</small></span></div>
+    <div class="mi hl"><span class="radio on"></span><span><b>Python 3 · on this computer</b><small>MicroLab's Python 3.13, as in a Python 3 project: <span class="mono">input()</span>, turtle, tkinter, the libraries installed. The micro:bit stays still. Kept for this file.</small></span></div>
+    <div class="msep"></div>
+    <div class="mg">Run on</div>
+    <div class="mnote">Not for quiz.py: Python 3 runs it on this computer, not on a micro:bit.</div>
+    <div class="msep"></div>
+    <div class="mi"><span>{{i:play:s14}}</span><span><b>Run main.py</b><small>As when the board is switched on: main.py is the file a board runs by itself.</small></span></div>
+    <div class="mi"><span class="ck">{{i:check:s14}}</span><span><b>Check before running</b></span></div>
+  </div>
+</div>
+</body></html>

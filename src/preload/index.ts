@@ -75,6 +75,19 @@ contextBridge.exposeInMainWorld('microlab', {
       ipcRenderer.on('py:event', listener);
       return () => { ipcRenderer.removeListener('py:event', listener); };
     },
+    /** M15 (F-127): a micro:bit project's file run with Python 3, in a copy of the project's files; a session of its own. */
+    board: {
+      run: (files: unknown, entry: string): Promise<unknown> => ipcRenderer.invoke('pyb:run', files, entry),
+      line: (text: string): Promise<void> => ipcRenderer.invoke('pyb:line', text),
+      interrupt: (): Promise<void> => ipcRenderer.invoke('pyb:interrupt'),
+      stop: (): Promise<void> => ipcRenderer.invoke('pyb:stop'),
+      shellComplete: (text: string): Promise<unknown> => ipcRenderer.invoke('pyb:shell-complete', text),
+      onEvent: (handler: (e: unknown) => void): (() => void) => {
+        const listener = (_e: unknown, ev: unknown) => handler(ev);
+        ipcRenderer.on('pyb:event', listener);
+        return () => { ipcRenderer.removeListener('pyb:event', listener); };
+      },
+    },
     libs: {
       list: (): Promise<unknown> => ipcRenderer.invoke('py:libs-list'),
       lookUp: (name: string): Promise<unknown> => ipcRenderer.invoke('py:libs-lookup', name),

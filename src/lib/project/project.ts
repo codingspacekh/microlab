@@ -39,6 +39,9 @@ export const projectSchema = z.object({
   /** M14 (F-126, screens 38, 38b): the micro:bits beside the project's own, each running its own file — only the
    *  micro:bit's projects, one at most (micro:bit 2). Not set: the project's micro:bit alone, as before M14. */
   microbits: z.array(z.object({ id: z.string(), file: z.string() })).max(1).optional(),
+  /** M15 (F-127, screens 39–39c): the files that run with Python 3 on this computer, not on the micro:bit — only the
+   *  micro:bit's projects. Not set: every file runs on the micro:bit, as before M15 (an older MicroLab drops it). */
+  python3: z.array(z.string()).optional(),
   /** Where the board and each breadboard are on the canvas (M4.3), in drawing units (16 = 0.1 in); parts and wires
    *  are placed by their holes and pins. A project without it gets the default layout (lib/editor). */
   view: z.object({

@@ -114,6 +114,16 @@ export interface MicrolabApi {
     complete(at: PyPlace): Promise<PyCompletion[]>;
     /** The call being typed at a place: its arguments, the one being typed. */
     signature(at: PyPlace): Promise<PySignature | null>;
+    /** M15 (F-127, screens 39–39c): a micro:bit project's file run with Python 3 — in a copy of the project's files (as
+     *  they are in the editor), in a session of its own beside the Python 3 screen's; its events come through onEvent. */
+    board: {
+      run(files: Record<string, string | Uint8Array>, entry: string): Promise<{ ok: true; version: string } | { ok: false; message: string }>;
+      line(text: string): Promise<void>;
+      interrupt(): Promise<void>;
+      stop(): Promise<void>;
+      shellComplete(text: string): Promise<string[]>;
+      onEvent(handler: (e: PyEvent) => void): () => void;
+    };
     /** Libraries (F-95, screen 31d), in MicroLab's own folder. */
     libs: {
       list(): Promise<PyLibrary[]>;
@@ -234,6 +244,10 @@ export function getApi(): MicrolabApi {
       run: async () => ({ ok: false, message: 'Python 3 needs the MicroLab app.' }),
       line: async () => {}, interrupt: async () => {}, stop: async () => {}, onEvent: () => () => {},
       shellComplete: async () => [], complete: async () => [], signature: async () => null, version: async () => null,
+      board: {
+        run: async () => ({ ok: false, message: 'Python 3 needs the MicroLab app.' }),
+        line: async () => {}, interrupt: async () => {}, stop: async () => {}, shellComplete: async () => [], onEvent: () => () => {},
+      },
       libs: {
         list: async () => [],
         lookUp: async () => ({ ok: false, message: 'Libraries need the MicroLab app.' }),

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import type { Explanation } from '@lib/errors';
 import type { ConsoleState } from '@lib/repl';
 import { Icon } from '../ui/Icon';
@@ -72,7 +72,12 @@ export interface ConsoleProps {
   split?: boolean;
   /** micro:bit 2 (M14, F-126, screen 38): its console beside micro:bit 1's — each its own text and its own prompt. */
   partner?: PartnerConsole;
+  /** M15 (screen 39c): a card's button that puts it right — Run quiz.py on the micro:bit. */
+  onWhyAction?: (action: NonNullable<Explanation['action']>) => void;
 }
+
+/** The handler of a card's own button (M15), for every log of the console. */
+const WhyAction = createContext<ConsoleProps['onWhyAction']>(undefined);
 
 /** micro:bit 2's console (M14): what it printed, the file it runs, whether it runs or waits at its REPL. */
 export interface PartnerConsole {
@@ -84,7 +89,7 @@ export interface PartnerConsole {
   onClear: () => void;
 }
 
-export function Console({ chunks, running, entry, onClear, board, tab = 'sim', onTab, repl, onType, onSoftReset, onGoTo, complete, problems, plot, name = 'Console', idleText, headExtra, headEnd, split, partner }: ConsoleProps) {
+export function Console({ chunks, running, entry, onClear, board, tab = 'sim', onTab, repl, onType, onSoftReset, onGoTo, complete, problems, plot, name = 'Console', idleText, headExtra, headEnd, split, partner, onWhyAction }: ConsoleProps) {
   const showProblems = !!problems && tab === 'problems';
   const showPlot = !!plot && tab === 'plot';
   const twoBits = !!partner && !showProblems && !showPlot;
@@ -110,7 +115,7 @@ export function Console({ chunks, running, entry, onClear, board, tab = 'sim', o
     }
   };
   const simEmpty = idleText ?? 'Press Run to start the simulation. print() output and errors appear here.';
-  const simPrompt = typing ? <SimPrompt prompt={prompt} atRepl={!!repl} running={running} entry={entry} onType={onType!} onSoftReset={repl ? onSoftReset : undefined} complete={complete} />
+  const simPrompt = typing ? <SimPrompt prompt={prompt} atRepl={!!repl} running={running} entry={entry} onType={onType!} onSoftReset={repl ? onSoftReset : undefined} complete={complete} python3={name.startsWith('Shell')} />
     : (
       <div className="prompt">
         {running
@@ -120,6 +125,7 @@ export function Console({ chunks, running, entry, onClear, board, tab = 'sim', o
     );
 
   return (
+    <WhyAction.Provider value={onWhyAction}>
     <div className="console" onKeyDown={onKeyDown}>
       <div className="chead">
         {board || problems || plot ? (
@@ -207,6 +213,7 @@ export function Console({ chunks, running, entry, onClear, board, tab = 'sim', o
       {showBoard ? <BoardPrompt board={board} live={!!live} /> : simPrompt}
       </>)}
     </div>
+    </WhyAction.Provider>
   );
 }
 
@@ -250,12 +257,16 @@ function Log({ chunks, label, empty, focusable, onGoTo }: { chunks: BoardChunk[]
 
 /** What an error means (screen 05): beside MicroPython's message, for students; Go to line puts the editor there. */
 function Why({ why, onGoTo }: { why: Explanation; onGoTo?: (file: string, line: number) => void }) {
+  const act = useContext(WhyAction);
+  const action = why.action && act ? why.action : undefined;
+  const go = why.file && why.line && onGoTo;
   return (
     <div className="explain" role="note" aria-label={`What the ${why.type} means`}>
-      <b>What this means:</b> {rich(why.text)}
-      {why.file && why.line && onGoTo && (
+      <b>{why.heading ?? 'What this means:'}</b> {rich(why.text)}
+      {(go || action) && (
         <div className="row">
-          <button type="button" className="btn sm primary" onClick={() => onGoTo(why.file!, why.line!)}>Go to line {why.line}</button>
+          {action && <button type="button" className="btn sm primary" onClick={() => act!(action)}><Icon name="play" size={12} /> {action.label}</button>}
+          {go && <button type="button" className={action ? 'btn sm' : 'btn sm primary'} onClick={() => onGoTo(why.file!, why.line!)}>{why.goLabel ?? `Go to line ${why.line}`}</button>}
         </div>
       )}
     </div>
@@ -273,8 +284,10 @@ export function rich(text: string): ReactNode[] {
  * sends the line; ↑ and ↓ go through what was typed; Tab completes a name; Ctrl+C interrupts; Ctrl+D on an empty
  * line at the REPL runs the program again. After a line ending in ":", the next ... line starts indented.
  */
-function SimPrompt({ prompt, atRepl, running, entry, onType, onSoftReset, complete, name }: {
+function SimPrompt({ prompt, atRepl, running, entry, onType, onSoftReset, complete, name, python3 }: {
   prompt: string; atRepl: boolean; running: boolean; entry: string; onType: (text: string) => void; onSoftReset?: () => void;
+  /** M15: Python 3's shell (the Python 3 screen's, a micro:bit project's): its >>> is no board's. */
+  python3?: boolean;
   complete?: ConsoleProps['complete'];
   /** Whose prompt, when there are two (M14): "micro:bit 2". */
   name?: string;
@@ -333,7 +346,7 @@ function SimPrompt({ prompt, atRepl, running, entry, onType, onSoftReset, comple
     }
   };
   // named for where the session is — the program, or its REPL — not for what is printed now (a line that runs prints none)
-  const label = (atRepl ? 'Python for the simulated board' : `Type for ${entry}: input() reads it`) + (name ? ` (${name})` : '');
+  const label = (atRepl ? (python3 ? 'Python 3, in the program\'s names' : 'Python for the simulated board') : `Type for ${entry}: input() reads it`) + (name ? ` (${name})` : '');
   return (
     <div className="prompt sim" onKeyDown={onKeyDown}>
       {hint && <div className="hint">{hint}</div>}

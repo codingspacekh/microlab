@@ -1,5 +1,6 @@
 import type { ProjectDoc } from './format';
 import { isTextFile } from './format';
+import { renameInList } from './runs-with';
 
 /**
  * The project's files (F-21, §1.12): a folder tree like the board's — main.py, lib/ for libraries, www/ for web
@@ -51,13 +52,13 @@ export function renamePath(doc: ProjectDoc, from: string, to: string): ProjectDo
   for (const [p, v] of Object.entries(doc.files)) {
     files[p === from ? to : p.startsWith(prefix) ? `${to}/${p.slice(prefix.length)}` : p] = v;
   }
-  return { ...doc, files };
+  return renameInList({ ...doc, files }, from, to);   // M15: which Python it runs with follows it
 }
 
 /** A file deleted, or a folder with everything in it. */
 export function deletePath(doc: ProjectDoc, path: string): ProjectDoc {
   const prefix = `${path}/`;
-  return { ...doc, files: Object.fromEntries(Object.entries(doc.files).filter(([p]) => p !== path && !p.startsWith(prefix))) };
+  return renameInList({ ...doc, files: Object.fromEntries(Object.entries(doc.files).filter(([p]) => p !== path && !p.startsWith(prefix))) }, path, null);
 }
 
 /** The file Run runs (F-22, Q19): the open file if it is Python, else the last Python file run, else main.py. */

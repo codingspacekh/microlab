@@ -23,6 +23,12 @@ export interface Explanation {
   /** Where to go: a file of the project (not '<stdin>') and its line. */
   file?: string;
   line?: number;
+  /** M15 (screen 39c): said first, in place of "What this means:". */
+  heading?: string;
+  /** The Go to button's words, when not "Go to line N" (another file's line). */
+  goLabel?: string;
+  /** A button that puts it right: Run quiz.py on the micro:bit (M15). */
+  action?: { kind: 'run-on-microbit'; label: string };
 }
 
 export interface ExplainContext {

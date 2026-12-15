@@ -345,3 +345,44 @@ npm run dist         # installers: Windows .exe, Mac .dmg (Apple chip, Intel) (M
 **Python in an exam** (F-116, R15). The runner, given `--exam <folder>`, installs a `sys.addaudithook` hook **before** the student's code; a hook can't be removed once added. It allows reading under `folder`, Python's own prefix (`sys.base_prefix`), Tcl/Tk's library and MicroLab's libraries folder, and writing only under `folder`, after `os.path.realpath` (so `..`, symlinks and `os.chdir` don't get round it). It refuses: `open` elsewhere; `os.listdir`, `os.scandir`, `glob.glob`, `os.walk` outside; `os.chdir` outside; `subprocess.Popen`, `os.system`, `os.exec*`, `os.spawn*`, `os.posix_spawn`, `os.startfile`; `ctypes.*`; `os.symlink`, `os.link`, `shutil.*` outside; `sys.addaudithook` stays allowed (it can only add). Tcl reads files **without** Python's audit events, so the runner's existing `tkinter.Tk` wrapper renames Tcl's `open`, `file`, `glob`, `cd`, `exec`, `source` and `load` and puts path-checking versions in their place, and turns off `tk_getOpenFile` / `tk_chooseDirectory` outside `folder`. The refusal is a `PermissionError` with the plain message, so it reads as one of MicroLab's friendly errors. Jedi's process (completions) starts with the exam's folder as its only project path.
 
 **The request route** (the `codingspace` repo): `POST` JSON only, ≤ 4 KB; the schema of `lib/exam`'s request (copied, with a test that the two agree on a sample); at most 3 requests an hour from one address (hashed, as the site's questions are); a row in `microlab_teacher_requests`; then Resend: from `microlab@codingspacekh.dev`, to `MICROLAB_REQUEST_TO`, `Reply-To` the teacher, the request's text in the body and as `request.json` attached (what `npm run licence` reads). `{ ok }`, `{ limited }` (429), `{ invalid }` (400), `{ error }` (500); MicroLab treats anything but `ok` as *send it by hand* (36b). No origin check — MicroLab's main process sends no `Origin`. *The route is optional (MILESTONES Rev 15): until it is deployed, `requestUrl` answers 404, which is just another "send it by hand"; deploying it later needs no MicroLab update.*
+
+## 2.13 Run with Python 3 in a micro:bit project *(Rev 20, M15)*
+
+```
+┌─ Renderer ── a micro:bit project ─────────────┐  IPC (pyb:*)         ┌─ Main ── src/main/python3 ───────────────┐  pipes  ┌─ CPython 3.13 ─┐
+│ Run's menu: "quiz.py runs with" (project.json │ ──pyb:run──────────► │ write the files to <temp>/MicroLab/run-<w>│ ──────► │ runner.py, as  │
+│ python3: ["quiz.py"]) · the tab's logo        │   {files, entry}     │ (emptied first) · a session of its own,   │ ◄────── │ in M12; cwd =  │
+│ usePython × 2: the Python 3 screen's, the     │ ◄──pyb:event──────── │ beside the Python 3 screen's · the folder │         │ the copy       │
+│ board's · the Console shows the board's shell │                      │ removed when it ends or the window closes │         └────────────────┘
+└───────────────────────────────────────────────┘                      └───────────────────────────────────────────┘
+```
+
+- **Which Python a file runs with is the project's** (Q44): `project.json` gets an optional `python3: string[]`, the
+  paths of the files that run with Python 3. `FORMAT` stays 1: an older MicroLab reads the file without it (zod
+  drops the unknown key) and simply runs every file on the micro:bit. Renaming a file carries its entry; deleting
+  it removes it; choosing in the menu is one undo step. Only for `board: 'microbit'` (Q43): the menu, the tab's logo
+  and the setting are not offered for a Pico W or ESP32, and an entry there is ignored.
+- **The board check is pure** (`src/lib/python3/board-modules.ts`): `usesTheBoard(text)` → the first line whose
+  `import` / `from … import` names a micro:bit module (`microbit`, `machine`, `radio`, `neopixel`, `music`,
+  `speech`, `audio`, `power`, `log`, `micropython`, `utime`), skipping comments and strings, or `null`. The menu greys
+  *Python 3* with that line; a project opened with an entry for such a file drops it, with a note.
+- **The files are a copy** (Q45): the renderer sends the project's files as they are in the editor (unsaved edits
+  included; bytes for pictures and data), the main process writes them under `app.getPath('temp')/MicroLab/run-<window id>`
+  — emptied first, every path checked to stay inside it (no `..`, no absolute path) — and runs the entry there, so
+  `import helpers` and `open('words.txt')` work. Nothing is copied back; the folder is removed when the session ends,
+  at the next run, and when the window closes.
+- **Two sessions a window**: the micro:bit project's has its own channels (`pyb:run` with the files and the entry,
+  `pyb:line`, `pyb:interrupt`, `pyb:stop`, `pyb:shell-complete`; events on `pyb:event`) and its own map in the main
+  process, beside the Python 3 screen's `py:*`; each `usePython` listens to its own. A Python project and a micro:bit
+  project open in the same window never stop each other's program. A new run waits for the last one's process to end
+  before its folder is emptied (Windows can't remove a folder a process is in). The runner's paths come back without
+  MicroLab's folder (`tidyPaths`): `File "badges.py", line 1`.
+- **One run at a time in a micro:bit project**: Run on the micro:bit stops a Python 3 run first (and ends its `>>>`);
+  Run with Python 3 stops the simulator and a run on the real board. Stop (Shift+F5) stops whichever runs. While
+  Python 3 runs, or waits at `>>>`, the Console shows its shell; the next run on the micro:bit brings back the board's
+  console, its lines kept.
+- **There's no micro:bit in Python 3**: `explainPython3` gets the case of `ModuleNotFoundError` for a micro:bit
+  module; the traceback's files give the chain (`quiz.py` line 2 → `badges.py` line 1); its card has *Run quiz.py on
+  the micro:bit* (sets the file back, one undo step, and runs it) and *Go to badges.py, line 1*.
+- **Libraries** are the Python 3 screen's (Q46): the same `python/site-packages` on the path. **Exams** (M13, Q47): a
+  micro:bit exam's run goes through the same exam runner (`--exam <folder>`), its folder the copy.
