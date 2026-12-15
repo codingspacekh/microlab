@@ -280,8 +280,12 @@ test('1.0.1 running on the real micro:bit too: the micro:bit inputs card stands 
   await win.mouse.move(head.x - 180, head.y + 126, { steps: 5 });
   await win.mouse.up();
   const after = (await card.boundingBox())!;
-  expect(Math.round(after.x - before.x)).toBe(-200);
-  expect(Math.round(after.y - before.y)).toBe(120);
+  // 200 left and 120 down — or as far as the canvas goes: a small screen (CI's Apple Mac, 1024 wide since the window
+  // can be narrower than 1280, M16) leaves the card less room below than that
+  const room = (await win.locator('.canvas').boundingBox())!;
+  expect(Math.abs(after.x - before.x + Math.min(200, before.x - room.x))).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.y - before.y - Math.min(120, room.y + room.height - (before.y + before.height)))).toBeLessThanOrEqual(1);
+  expect(after.y - before.y).toBeGreaterThan(40);
   const head2 = (await card.getByText('micro:bit inputs', { exact: true }).boundingBox())!;
   await win.mouse.move(head2.x + 20, head2.y + 6);
   await win.mouse.down();
