@@ -38,6 +38,11 @@ export class Recent {
     this.settings.set('recent', this.entries().filter((x) => x.path !== path));
   }
 
+  /** Clear list (M16, F-128): the list only — no project's file is touched (Q48). */
+  clear(): void {
+    this.settings.set('recent', []);
+  }
+
   list(): RecentItem[] {
     return this.entries().map((e) => {
       const rel = relative(this.home, e.path);

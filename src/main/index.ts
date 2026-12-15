@@ -87,8 +87,9 @@ function createWindow(): void {
     title: 'MicroLab',
     width: 1440,
     height: 900,
-    minWidth: 1280,
-    minHeight: 720,
+    // M16 (Rev 21, Q49): half a 1920 × 1080 screen, beside a browser (was 1280 × 720)
+    minWidth: 900,
+    minHeight: 600,
     show: false,
     // (a shown window is kept no bigger than its screen, so the CI runner is given a 1920 × 1080 one)
     ...(HIDDEN && process.platform === 'win32' ? { x: 0, y: 0, skipTaskbar: true, focusable: false } : {}),
@@ -194,6 +195,7 @@ app.whenReady().then(() => {
   ipcMain.handle('project:recent', () => recent.list());
   ipcMain.handle('project:open-path', (_e, path: string) => opened(path));
   ipcMain.handle('project:forget', (_e, path: string) => recent.forget(path));
+  ipcMain.handle('project:clear-recent', () => recent.clear());
   // Show the project in Explorer / Finder: a board project is its .mlab, so only a .mlab that is there is shown
   ipcMain.handle('project:reveal', (_e, path: string) => {
     if (typeof path === 'string' && path.toLowerCase().endsWith('.mlab') && existsSync(path)) shell.showItemInFolder(path);

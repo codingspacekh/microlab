@@ -43,7 +43,7 @@ test.afterEach(async () => {
   rmSync(home, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
 });
 
-for (const [w, h] of [[1280, 720], [1420, 918], [1920, 1080]] as const) {
+for (const [w, h] of [[900, 600], [1280, 720], [1420, 918], [1920, 1080]] as const) {
   test(`the Start page at ${w} × ${h}, at its fullest: each card's button in its card, the recent list scrolling on its own`, async () => {
     fullest();
     const win = await launch(w, h);
@@ -82,7 +82,7 @@ test('Close project, from a board project\'s menu: its changes asked about, then
   await expect(win.getByRole('button', { name: 'New Pico W project' })).toBeVisible();
   await expect(win.getByRole('region', { name: 'Recent' })).toContainText('To close');
   // a saved one closes at once
-  await win.getByRole('region', { name: 'Recent' }).getByRole('button', { name: /To close/ }).click();
+  await win.getByRole('region', { name: 'Recent' }).getByRole('button', { name: /^To close/ }).click();
   await expect(win.getByRole('group', { name: 'Project' })).toContainText('To close');
   await win.getByRole('button', { name: 'Project menu' }).click();
   await win.getByRole('menuitem', { name: 'Close project' }).click();

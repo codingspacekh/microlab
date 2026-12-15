@@ -20,6 +20,7 @@ function fakeApi(save: (doc: ProjectDoc, opts: { path?: string; name: string }) 
       recent: vi.fn(async () => []),
       openPath: vi.fn(async () => ({ ok: false as const, message: 'gone' })),
       forget: vi.fn(async () => {}),
+      clearRecent: vi.fn(async () => {}),
       reveal: vi.fn(async () => {}),
     },
     recovery: { get: vi.fn(async () => null), write: vi.fn(async () => {}), clear: vi.fn(async () => {}) },

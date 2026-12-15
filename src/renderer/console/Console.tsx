@@ -140,13 +140,13 @@ export function Console({ chunks, running, entry, onClear, board, tab = 'sim', o
               </button>
             )}
             {plot && (
-              <button type="button" role="tab" aria-selected={showPlot} className={`ctab${showPlot ? ' on' : ''}`} onClick={() => onTab?.('plot')}>
-                <Icon name="plot" size={14} /> Plotter
+              <button type="button" role="tab" aria-selected={showPlot} className={`ctab${showPlot ? ' on' : ''}`} onClick={() => onTab?.('plot')} title="Plotter">
+                <Icon name="plot" size={14} /><span className="lbl">Plotter</span>
               </button>
             )}
             {problems && (
-              <button type="button" role="tab" aria-selected={showProblems} className={`ctab${showProblems ? ' on' : ''}`} onClick={() => onTab?.('problems')}>
-                <Icon name="warn" size={14} /> Problems{count > 0 && <span className={damaged ? 'count bad' : 'count'} aria-label={`, ${count}`}>{count}</span>}
+              <button type="button" role="tab" aria-selected={showProblems} className={`ctab${showProblems ? ' on' : ''}`} onClick={() => onTab?.('problems')} title="Problems">
+                <Icon name="warn" size={14} /><span className="lbl">Problems</span>{count > 0 && <span className={damaged ? 'count bad' : 'count'} aria-label={`, ${count}`}>{count}</span>}
               </button>
             )}
           </div>

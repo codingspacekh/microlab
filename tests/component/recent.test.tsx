@@ -25,21 +25,55 @@ describe('M5.7 F-05 recent projects (screen 01)', () => {
   it('each with its board, where it is and when; one that is gone can be taken off the list', async () => {
     const api = fakeApi({}, { recent: RECENT });
     render(<App api={api} width={1440} />);
-    const row = await waitFor(() => recentList().getByRole('button', { name: /Traffic lights/ }));
+    const row = await waitFor(() => recentList().getByRole('button', { name: /^Traffic lights/ }));
     expect(row).toHaveTextContent('Traffic lightsDocuments/MicroLab/Traffic lights.mlabPico WToday 10:42');
-    const gone = recentList().getByRole('button', { name: /Night light/ });
+    const gone = recentList().getByRole('button', { name: /^Night light/ });
     expect(gone).toBeDisabled();
     expect(gone).toHaveTextContent('Desktop/Night light.mlab — no longer theremicro:bit V2Yesterday');
-    fireEvent.click(recentList().getByRole('button', { name: 'Take off the list' }));
-    await waitFor(() => expect(recentList().queryByRole('button', { name: /Night light/ })).toBeNull());
+    fireEvent.click(recentList().getByRole('button', { name: 'Take Night light off the list' }));
+    await waitFor(() => expect(recentList().queryByRole('button', { name: /^Night light/ })).toBeNull());
     expect(api.project.forget).toHaveBeenCalledWith('/Users/s/Desktop/Night light.mlab');
+  });
+
+  it('M16 F-128 (screen 41): every project has its ×, there or not — one click takes that one off, the others stay', async () => {
+    const api = fakeApi({}, { recent: RECENT });
+    render(<App api={api} width={1440} />);
+    const x = await waitFor(() => recentList().getByRole('button', { name: 'Take Traffic lights off the list' }));
+    expect(x).toHaveAttribute('title', 'Take off the list');
+    expect(recentList().getByRole('button', { name: 'Take Night light off the list' })).toBeInTheDocument();
+    fireEvent.click(x);
+    await waitFor(() => expect(recentList().queryByRole('button', { name: /^Traffic lights/ })).toBeNull());
+    expect(api.project.forget).toHaveBeenCalledWith('/Users/s/Documents/MicroLab/Traffic lights.mlab');
+    expect(api.project.openPath).not.toHaveBeenCalled();
+    expect(recentList().getByRole('button', { name: /^Night light/ })).toBeInTheDocument();
+  });
+
+  it('M16 F-128 (screen 41b): Clear list asks first — Cancel and Esc keep the list; Clear list empties it', async () => {
+    const api = fakeApi({}, { recent: RECENT });
+    render(<App api={api} width={1440} />);
+    fireEvent.click(await waitFor(() => recentList().getByRole('button', { name: 'Clear list' })));
+    let ask = recentList().getByRole('alertdialog', { name: 'Clear the Recent list?' });
+    expect(ask).toHaveTextContent('The 2 projects stay where they are on this computer — only this list is emptied.');
+    fireEvent.click(within(ask).getByRole('button', { name: 'Cancel' }));
+    expect(recentList().queryByRole('alertdialog')).toBeNull();
+    fireEvent.click(recentList().getByRole('button', { name: 'Clear list' }));
+    ask = recentList().getByRole('alertdialog', { name: 'Clear the Recent list?' });
+    fireEvent.keyDown(ask, { key: 'Escape' });
+    expect(recentList().queryByRole('alertdialog')).toBeNull();
+    expect(api.project.clearRecent).not.toHaveBeenCalled();
+    fireEvent.click(recentList().getByRole('button', { name: 'Clear list' }));
+    fireEvent.click(within(recentList().getByRole('alertdialog')).getByRole('button', { name: 'Clear list' }));
+    await waitFor(() => expect(recentList().getByText(/The projects you make or open show here/)).toBeInTheDocument());
+    expect(api.project.clearRecent).toHaveBeenCalledTimes(1);
+    expect(api.project.forget).not.toHaveBeenCalled();
+    expect(recentList().queryByRole('button', { name: 'Clear list' })).toBeNull();
   });
 
   it('a click opens it, named after its file', async () => {
     const doc = newProject('pico-w');
     const api = fakeApi({ openPath: vi.fn(async (path: string) => ({ ok: true as const, path, name: 'Traffic lights', doc })) }, { recent: RECENT });
     render(<App api={api} width={1440} />);
-    fireEvent.click(await waitFor(() => recentList().getByRole('button', { name: /Traffic lights/ })));
+    fireEvent.click(await waitFor(() => recentList().getByRole('button', { name: /^Traffic lights/ })));
     await waitFor(() => expect(screen.getByRole('group', { name: 'Project' })).toHaveTextContent('Traffic lights'));
     expect(api.project.openPath).toHaveBeenCalledWith('/Users/s/Documents/MicroLab/Traffic lights.mlab');
   });
@@ -48,6 +82,7 @@ describe('M5.7 F-05 recent projects (screen 01)', () => {
     render(<App api={fakeApi()} width={1440} />);
     expect(await waitFor(() => recentList().getByText(/The projects you make or open show here/))).toBeInTheDocument();
     expect(recentList().getByRole('button', { name: /Open a project/ })).toBeInTheDocument();
+    expect(recentList().queryByRole('button', { name: 'Clear list' })).toBeNull();
   });
 });
 

@@ -45,8 +45,10 @@ export interface MicrolabApi {
     recent(): Promise<RecentItem[]>;
     /** Opens a recent project by its path, without asking. */
     openPath(path: string): Promise<OpenResult>;
-    /** Takes a project off the recent list. */
+    /** Takes a project off the recent list (its files stay; M16, F-128). */
     forget(path: string): Promise<void>;
+    /** Empties the recent list — the list only (M16, F-128, Q48). */
+    clearRecent(): Promise<void>;
     /** Shows the project's .mlab in Explorer / Finder (its files are inside it). */
     reveal(path: string): Promise<void>;
   };
@@ -221,6 +223,7 @@ export function getApi(): MicrolabApi {
       recent: async () => [],
       openPath: async () => ({ ok: false, message: 'Opening a file needs the MicroLab app.' }),
       forget: async () => {},
+      clearRecent: async () => {},
       reveal: async () => {},
     },
     recovery: { get: async () => null, write: async () => {}, clear: async () => {} },

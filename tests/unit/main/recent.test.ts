@@ -42,6 +42,20 @@ describe('M5.7 F-05 recent projects', () => {
     expect(r.list().map((e) => e.name)).toEqual(['Blink']);
   });
 
+  it('M16 F-128: any project taken off, or the list cleared — kept so in the settings; the files stay', () => {
+    const r = new Recent(new SettingsStore(join(dir, 'settings.json')), dir);
+    const a = file('Blink');
+    const b = file('Night light');
+    r.add({ path: a, name: 'Blink', board: 'pico-w' }, at(9));
+    r.add({ path: b, name: 'Night light', board: 'microbit-v2' }, at(10));
+    r.forget(a);
+    expect(r.list().map((e) => e.name)).toEqual(['Night light']);
+    r.clear();
+    expect(r.list()).toEqual([]);
+    expect(new Recent(new SettingsStore(join(dir, 'settings.json')), dir).list()).toEqual([]);
+    expect(existsSync(a) && existsSync(b)).toBe(true);
+  });
+
   it('a broken list in the settings is no list', () => {
     const settings = new SettingsStore(join(dir, 'settings.json'));
     settings.set('recent', [{ path: 3 }, 'x', null]);

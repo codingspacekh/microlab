@@ -247,7 +247,7 @@ test('M12 slice 6b (Rev 11; screens 31e, 31b): a Python project made on disk whe
   // Recent has the project; it opens again from there
   await win.getByRole('tab', { name: 'Workspace' }).click();
   const recent = win.getByRole('region', { name: 'Recent' });
-  await expect(recent.getByRole('button', { name: /guessing_game/ })).toContainText('Python 3');
+  await expect(recent.getByRole('button', { name: /guessing_game.*Documents/ })).toContainText('Python 3');
 });
 
 test('M12 slice 6b: a new board project is saved as its .mlab file where it was asked, before it opens', async () => {

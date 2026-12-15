@@ -4,11 +4,11 @@ import { join } from 'node:path';
 import { _electron as electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { newProject } from './new-project';
 
-/** M11.6 (N-13, N-14): every screen a student reaches, at 1280 × 720 (MicroLab's smallest), 1440 × 900 and
+/** M11.6 (N-13, N-14): every screen a student reaches, at 900 × 600 (MicroLab's smallest since M16), 1280 × 720, 1440 × 900 and
  *  1920 × 1080 — the page never scrolls sideways; every dialog, menu, list and floating panel is inside the window;
  *  and no form control is the system's own (select, checkbox, radio, colour, range, number, date, time, file). Each
  *  screen's problems are collected, then all are shown at once. */
-const SIZES = [[1280, 720], [1440, 900], [1920, 1080]] as const;
+const SIZES = [[900, 600], [1280, 720], [1440, 900], [1920, 1080]] as const;   // M16: 900 × 600, half a 1920 screen
 const NATIVE = 'select, input[type=checkbox], input[type=radio], input[type=color], input[type=range], input[type=number], input[type=date], input[type=time], input[type=file]';
 const FLOATING = '[role=dialog], [role=alertdialog], [role=menu], [role=listbox], .float, .cm-tooltip, .gloss';
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';

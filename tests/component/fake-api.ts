@@ -48,6 +48,7 @@ export function fakeApi(project: Partial<MicrolabApi['project']> = {}, start: { 
       recent: vi.fn(async () => recent),
       openPath: vi.fn(async () => ({ ok: false as const, message: 'That file is no longer there.' })),
       forget: vi.fn(async (path: string) => { recent = recent.filter((r) => r.path !== path); }),
+      clearRecent: vi.fn(async () => { recent = []; }),
       reveal: vi.fn(async () => {}),
       ...project,
     },
