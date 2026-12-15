@@ -124,6 +124,7 @@ h3 { font-size: 13px; font-weight: 650; }
 .seg { display: inline-flex; background: var(--bg-2); border-radius: 8px; padding: 3px; gap: 2px; }
 .seg button, .seg span { white-space: nowrap; height: 26px; padding: 0 12px; border-radius: 6px; color: var(--tx-2); font-weight: 550; display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .seg .on { background: var(--panel); color: var(--tx-1); box-shadow: 0 1px 2px rgba(16,24,40,.12); }
+.seg button .lbl { padding: 0; height: auto; display: inline; border-radius: 0; color: inherit; }   /* M16: a tab's name, not a tab */
 .check { width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--line-strong); display: inline-grid; place-items: center; flex: none; }
 .check.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 4px; background: var(--panel); color: var(--tx-2); }
@@ -142,6 +143,11 @@ h3 { font-size: 13px; font-weight: 650; }
 .proj b { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
 .proj span { color: var(--tx-3); font-size: 11.5px; }
 .unsaved { width: 7px; height: 7px; border-radius: 50%; background: var(--warn); display: inline-block; }
+/* M16: a long project name stays on its line, shortened with … — at any width */
+.topbar .proj { min-width: 0; flex: 0 1 auto; }
+.topbar .proj b { display: block; }
+.topbar .proj b, .topbar .proj span:not(.unsaved) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar .proj .unsaved { margin-left: 6px; vertical-align: middle; }
 .boardchip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 10px; border-radius: 7px; background: var(--bg-2); font-weight: 550; font-size: 12.5px; }
 .runbox { display: flex; align-items: center; gap: 6px; }
 .timer { font-family: var(--mono); font-size: 12px; color: var(--run); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
@@ -245,6 +251,32 @@ h3 { font-size: 13px; font-weight: 650; }
   .runsplit > .btn.run { max-width: 230px; overflow: hidden; }
   .btn.run .where { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
+/* M16 (Rev 21, screen 40): half a 1920 × 1080 screen, beside a browser — below 1280 wide the top bar shows the logo
+   alone, the modes as icons (named on hover), the project on one line; Run, Stop and the board chip never shrink.
+   A label hidden here is still read out: clipped, not display: none. */
+@media (max-width: 1279px) {
+  .topbar { gap: 8px; padding: 0 10px; }
+  .topbar .brand b { display: none; }
+  .topbar .modes { margin-left: 2px; flex: none; }
+  .topbar .seg.modes button { padding: 0 9px; }
+  .topbar .seg.modes .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .topbar .proj { flex-direction: row; align-items: baseline; gap: 6px; overflow: hidden; }
+  .topbar .proj b { min-width: 0; flex: 0 1 auto; }
+  .topbar .proj span:not(.unsaved) { min-width: 0; flex: 0 100 auto; }
+  .topbar .proj span:not(.unsaved)::before { content: '· '; }
+  .topbar .pyfile { flex: 0 1 auto; }
+  .topbar .pyfile b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar .pyfile span { max-width: 28ch; }
+  .topbar .undo, .topbar .runbox, .topbar .boardchip, .topbar .sendsplit, .topbar .menuwrap, .topbar .vsep { flex: none; }
+  /* Send to board as its icon (named on hover); the board chip without its second words — its menu says them */
+  .topbar .sendsplit .btn.send .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .topbar .sendsplit .btn.send { padding: 0 10px; }
+  .topbar .boardchip .sub { display: none; }
+  .topbar .vsep { margin: 0 2px; }
+  /* the console's tabs: the open one named, the others their icons (and named on hover) */
+  .chead .ctab:not(.on) .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .chead .ctab:not(.on) { padding: 0 8px; }
+}
 .runsplit .runfile { font-family: var(--mono); font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runsplit .menuwrap { display: inline-flex; }
 .runsplit .menuwrap > .split { height: auto; width: 28px; padding: 0; justify-content: center; border: 1px solid var(--run); border-left: 1px solid rgba(255, 255, 255, .35); border-radius: 0 8px 8px 0; background: var(--run); color: var(--run-ink); }
@@ -270,6 +302,17 @@ h3 { font-size: 13px; font-weight: 650; }
 .recent-card .chip { flex: none; font-family: var(--font); font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--bg-2, var(--bg)); color: var(--tx-2); }
 .recent-card .when { flex: none; width: 92px; text-align: right; }
 .recent-card .empty { padding: 4px 12px 8px; margin: 0; line-height: 1.5; }
+/* M16 (screens 41, 41b): an × on every row, seen on hover and focus (always for one no longer there); Clear list */
+.recent-card .rh { gap: 6px; }
+.recent-card .rh .spacer { flex: 1; }
+.recent-card li { position: relative; padding-right: 6px; }
+.recent-card .forget { flex: none; opacity: 0; }
+.recent-card li:hover .forget, .recent-card li:focus-within .forget, .recent-card li.missing .forget { opacity: 1; }
+.clear-recent { position: relative; }
+.clear-recent .ask { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow-l); position: absolute; right: 0; top: calc(100% + 6px); width: min(330px, calc(100vw - 48px)); padding: 14px 16px; z-index: 20; text-align: left; }
+.clear-recent .ask b { font-size: 14px; }
+.clear-recent .ask p { margin: 4px 0 0; line-height: 1.45; }
+.clear-recent .ask .acts { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; }
 .recover-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-color: var(--accent-line); background: var(--accent-soft); }
 .recover-card .about { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .recover-card .ri { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; flex: none; background: var(--panel); color: var(--accent-ink, var(--accent)); }

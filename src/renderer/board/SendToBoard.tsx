@@ -50,8 +50,8 @@ export function SendToBoard({ detection, project, chosen, files, busy, onSend, s
   return (
     <>
       <span className="sendsplit">
-        <button type="button" className="btn" disabled={!!why || sending} title={why} onClick={() => setAsking('main')}>
-          <Icon name="usb" /> {sending ? 'Sending…' : 'Send to board'}
+        <button type="button" className="btn send" disabled={!!why || sending} title={why ?? (sending ? 'Sending…' : 'Send to board')} onClick={() => setAsking('main')}>
+          <Icon name="usb" /><span className="lbl">{sending ? 'Sending…' : 'Send to board'}</span>
         </button>
         <MenuButton label="More ways to send" className="split" alignRight disabled={!!why || sending} items={[
           { label: second ? 'Send main.py — micro:bit 1' : 'Send to board and run…', icon: 'send', description: second ? "micro:bit 1's program, to the micro:bit plugged in: it runs main.py now, and every time it starts." : 'Copies the files that changed. The board runs main.py now, and every time it starts.', onSelect: () => setAsking('main') },

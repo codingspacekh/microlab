@@ -41,7 +41,7 @@ describe('M12 the Start page (screen 31)', () => {
     const api = fakeApi({}, { recent: [{ path: `${HOME}/guessing_game`, name: 'guessing_game', board: 'python3', at: Date.now(), where: 'Documents/MicroLab/guessing_game', missing: false }] },
       { disk: { [`${HOME}/guessing_game`]: null, [`${HOME}/guessing_game/main.py`]: 'print("guess")\n', [`${HOME}/guessing_game/scores.txt`]: '3\n' } });
     setup(api);
-    const item = await screen.findByRole('button', { name: /guessing_game/ });
+    const item = await screen.findByRole('button', { name: /guessing_game.*Documents/ });
     expect(item).toHaveTextContent('Python 3');
     fireEvent.click(item);
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Python 3' })).toHaveAttribute('aria-selected', 'true'));

@@ -43,7 +43,8 @@ A real ESP32 may need its USB driver on Windows (CP210x or CH340); MicroLab's co
 
 ## Use it
 
-The Start page makes a project or opens one; its recent projects are below.
+The Start page makes a project or opens one; its recent projects are below — the × at a project's end takes it off
+the list, **Clear list** empties it (the projects themselves stay where they are).
 
 - **A board project** is one `.mlab` file — the circuit and its files (`main.py`, `lib/`), as on the board — made in
   `Documents/MicroLab` unless you choose elsewhere; double-click it to open it in MicroLab. **Run** (F5) runs the
@@ -53,6 +54,9 @@ The Start page makes a project or opens one; its recent projects are below.
   its shell comes after it. **Libraries** installs from PyPI or a `.whl` file, into MicroLab's own folder.
 - **Aa** sets the code's size, font and theme (light, dark, High contrast); the status bar sets the app's size.
 - MicroLab keeps a copy of unsaved changes: after a crash, the Start page offers them back.
+- **Half the screen**: the window goes down to 900 × 600, so MicroLab fits beside a browser on half a 1920 × 1080
+  screen (Windows: ⊞ Win + ← or drag it to the edge; Mac: hold the green button). The top bar then shows its
+  buttons as icons, named when the mouse is on them.
 
 ## Updates
 

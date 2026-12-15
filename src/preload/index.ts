@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('microlab', {
     recent: (): Promise<unknown> => ipcRenderer.invoke('project:recent'),
     openPath: (path: string): Promise<unknown> => ipcRenderer.invoke('project:open-path', path),
     forget: (path: string): Promise<void> => ipcRenderer.invoke('project:forget', path),
+    clearRecent: (): Promise<void> => ipcRenderer.invoke('project:clear-recent'),
     reveal: (path: string): Promise<void> => ipcRenderer.invoke('project:reveal', path),
   },
   // Python 3 (M12): .py files, and the session that runs them

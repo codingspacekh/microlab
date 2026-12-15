@@ -732,6 +732,7 @@ export function App({ api, width, startRun, audio }: AppProps) {
     : <StartPage onNew={(b) => guard(() => start(b))} onNewPython={() => guardPy(newPython)} onOpen={() => guard(() => void openAny())}
         recent={recent} onOpenRecent={(r) => guard(() => void openRecent(r))}
         onForget={(r) => void api.project.forget(r.path).then(async () => setRecent(await api.project.recent()))}
+        onClear={() => void api.project.clearRecent().then(async () => setRecent(await api.project.recent()))}
         recovered={recovered} onRecover={recover} onDiscard={discard} />;
 
   return (
@@ -895,8 +896,9 @@ function TopBar({ mode, onMode, project, dirty, run, chip, edit, onNewProject, o
       <button type="button" className="brand about-link" aria-label="About MicroLab" title="About MicroLab" onClick={onAbout}><Logo /><b>Micro<span>Lab</span></b></button>
       <div className="seg modes" role="tablist" aria-label="Mode">
         {MODES.map((m) => (
-          <button key={m.id} type="button" role="tab" aria-selected={mode === m.id} className={mode === m.id ? 'on' : ''} onClick={() => onMode(m.id)}>
-            <Icon name={m.icon} size={14} /> {m.label}
+          // below 1280 wide only the icon shows (M16, screen 40): named by its label and on hover
+          <button key={m.id} type="button" role="tab" aria-selected={mode === m.id} aria-label={m.label} title={m.label} className={mode === m.id ? 'on' : ''} onClick={() => onMode(m.id)}>
+            <Icon name={m.icon} size={14} /><span className="lbl">{m.label}</span>
           </button>
         ))}
       </div>

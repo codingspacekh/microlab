@@ -386,3 +386,16 @@ npm run dist         # installers: Windows .exe, Mac .dmg (Apple chip, Intel) (M
   the micro:bit* (sets the file back, one undo step, and runs it) and *Go to badges.py, line 1*.
 - **Libraries** are the Python 3 screen's (Q46): the same `python/site-packages` on the path. **Exams** (M13, Q47): a
   micro:bit exam's run goes through the same exam runner (`--exam <folder>`), its folder the copy.
+
+## 2.14 Half the screen, and Recent *(Rev 21, M16)*
+
+- **Recent** stays in the settings (`recent`, §M5.7): `Recent.forget(path)` takes one line off, `Recent.clear()` all of
+  them, through `project:forget` and `project:clear-recent`. Neither touches a file on disk, nor the recovery copy
+  (F-03), which is not on the list (Q48).
+- **The window's minimum is 900 × 600** (`minWidth`, `minHeight` in `src/main/index.ts`; it was 1280 × 720), half a
+  1920 × 1080 screen with the window's frame (Q49). The layout is CSS only: from 1280 wide up nothing changes; below
+  it (`@media (max-width: 1279px)` in `app.css`) the top bar hides the word MicroLab and the modes' names (each keeps
+  its `aria-label` and a `title`), the project's name and board share one line with an ellipsis, and the console's
+  tabs other than the open one show their icons (named by `title`). Run, Stop and the board chip don't shrink
+  (`flex: none`); the project's name is what gives way. The panels' proportions and minimums (N-13) are as they
+  were; the e2e sweep (`screens.spec.ts`) checks every screen at the smallest size too.

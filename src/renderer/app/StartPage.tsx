@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { BoardId, NewProjectBoard } from '@lib/boards';
 import { Icon } from '../ui';
 import type { RecentItem, Recovered } from './api';
@@ -16,14 +17,17 @@ export interface StartPageProps {
   onOpen: () => void;
   recent?: RecentItem[];
   onOpenRecent?: (item: RecentItem) => void;
+  /** Takes one project off the list — the list only (M16, F-128). */
   onForget?: (item: RecentItem) => void;
+  /** Clear list, once the student has said so (M16, F-128, screen 41b). */
+  onClear?: () => void;
   /** A project with unsaved changes from when MicroLab last ended (F-03). */
   recovered?: Recovered | null;
   onRecover?: () => void;
   onDiscard?: () => void;
 }
 
-export function StartPage({ onNew, onNewPython, onOpen, recent = [], onOpenRecent, onForget, recovered, onRecover, onDiscard }: StartPageProps) {
+export function StartPage({ onNew, onNewPython, onOpen, recent = [], onOpenRecent, onForget, onClear, recovered, onRecover, onDiscard }: StartPageProps) {
   return (
     <main className="start">
       <div className="start-main">
@@ -61,6 +65,8 @@ export function StartPage({ onNew, onNewPython, onOpen, recent = [], onOpenRecen
         <section className="card recent-card" aria-label="Recent">
           <div className="rh">
             <h2>Recent</h2>
+            <span className="spacer" />
+            {recent.length > 0 && onClear && <ClearRecent count={recent.length} onClear={onClear} />}
             <button type="button" className="btn ghost sm link" onClick={onOpen}><Icon name="folder" size={14} /> Open a project…</button>
           </div>
           {recent.length === 0 ? (
@@ -76,7 +82,8 @@ export function StartPage({ onNew, onNewPython, onOpen, recent = [], onOpenRecen
                     <span className={r.board === PYTHON3 ? 'chip py' : 'chip'}>{r.board === PYTHON3 ? 'Python 3' : BOARD_CHIPS[r.board as BoardId] ?? r.board}</span>
                     <span className="small muted when">{whenText(r.at)}</span>
                   </button>
-                  {r.missing && <button type="button" className="btn ghost sm" onClick={() => onForget?.(r)}>Take off the list</button>}
+                  <button type="button" className="btn ghost sm icon forget" aria-label={`Take ${r.name} off the list`} title="Take off the list"
+                    onClick={() => onForget?.(r)}><Icon name="x" size={14} /></button>
                 </li>
               ))}
             </ul>
@@ -84,6 +91,41 @@ export function StartPage({ onNew, onNewPython, onOpen, recent = [], onOpenRecen
         </section>
       </div>
     </main>
+  );
+}
+
+/**
+ * Clear list (M16, F-128, screen 41b): it asks once, beside the button — the projects stay where they are, only the
+ * list is emptied. Cancel, Esc or a click elsewhere leave it as it was.
+ */
+function ClearRecent({ count, onClear }: { count: number; onClear: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const cancel = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!asking) return;
+    cancel.current?.focus();
+    const away = (e: MouseEvent) => { if (!box.current?.contains(e.target as Node)) setAsking(false); };
+    document.addEventListener('mousedown', away);
+    return () => document.removeEventListener('mousedown', away);
+  }, [asking]);
+  return (
+    <div className="clear-recent" ref={box}>
+      <button type="button" className={asking ? 'btn sm open' : 'btn ghost sm'} aria-expanded={asking} onClick={() => setAsking(!asking)}>
+        <Icon name="trash" size={14} /> Clear list
+      </button>
+      {asking && (
+        <div className="float ask" role="alertdialog" aria-labelledby="clear-recent-t" aria-describedby="clear-recent-d"
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAsking(false); } }}>
+          <b id="clear-recent-t">Clear the Recent list?</b>
+          <p id="clear-recent-d" className="small muted">The {count === 1 ? 'project stays where it is' : `${count} projects stay where they are`} on this computer — only this list is emptied. Open a project to see it here again.</p>
+          <div className="acts">
+            <button ref={cancel} type="button" className="btn sm" onClick={() => setAsking(false)}>Cancel</button>
+            <button type="button" className="btn sm primary" onClick={() => { setAsking(false); onClear(); }}>Clear list</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

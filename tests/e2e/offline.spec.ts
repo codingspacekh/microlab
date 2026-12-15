@@ -36,6 +36,8 @@ test('a lesson with no internet: everything works, and nothing tries to leave th
   });
   const win = await app.firstWindow();
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
+  // the first page loaded before it is reloaded: a reload during it finds no page (Intel Mac CI)
+  await win.waitForLoadState('load');
   await win.reload();   // the Start page again, with the refusals in place from its first request
   await win.getByRole('button', { name: 'Open…' }).waitFor();
 
