@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>40 Half the screen</title>
+{{include:head}}
+<style>
+/* the screen the student sees: MicroLab snapped to the left half of a 1920 × 1080 screen, a browser on the right */
+.split { width: max(1180px, calc(100vw - 80px)); height: max(600px, calc(100vh - 110px)); margin: 0 auto; display: flex; gap: 0; border-radius: 10px; overflow: hidden; box-shadow: 0 30px 80px rgba(16, 24, 40, .22); }
+.split .frame { width: 960px; flex: none; height: 100%; margin: 0; border-radius: 0; box-shadow: none; border-right: 1px solid #c9d0d8; }
+.split .frame-label { width: auto; }
+/* the narrow top bar (below 1280 wide): the logo alone, the modes as icons, the project on one line */
+.topbar.narrow { gap: 8px; padding: 0 10px; }
+.topbar.narrow .brand b { display: none; }
+.topbar.narrow .seg span { padding: 0 9px; }
+.topbar.narrow .proj { flex-direction: row; align-items: baseline; gap: 6px; min-width: 0; flex: 0 1 auto; overflow: hidden; }
+.topbar.narrow .proj b, .topbar.narrow .proj span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar.narrow .proj span { flex: 0 1 auto; }
+.topbar .tipped { position: relative; }
+.tip.mode { position: absolute; left: 50%; top: 34px; transform: translateX(-50%); white-space: nowrap; z-index: 9; }
+.rail { flex: 0 0 56px; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 0; z-index: 3; }
+.rail .rb { width: 44px; padding: 6px 0 5px; border-radius: 9px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: var(--tx-2); font-weight: 550; }
+.rail .rb .pic { width: 30px; height: 30px; display: grid; place-items: center; }
+.split .side { flex: 0 0 380px; }
+/* the console's tabs: the open one named, the others as icons (named on hover) */
+.chead.narrow a:not(.on) { padding: 0 8px; }
+.chead.narrow a:not(.on) .lbl { display: none; }
+
+/* the browser beside it: any page — here the class's lesson page */
+.browser { flex: 1; min-width: 0; background: #fff; display: flex; flex-direction: column; }
+.browser .bbar { height: 40px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px; background: #e9ecf0; border-bottom: 1px solid #d5dae0; }
+.browser .dots i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #c4cad2; margin-right: 5px; }
+.browser .url { flex: 1; height: 26px; border-radius: 13px; background: #fff; display: flex; align-items: center; padding: 0 12px; font-size: 12px; color: var(--tx-3); }
+.browser .page { flex: 1; overflow: hidden; padding: 28px 34px; display: flex; flex-direction: column; gap: 12px; color: #2b3440; max-width: 760px; }
+.browser .page h1 { font-size: 22px; }
+.browser .page p { font-size: 14px; line-height: 1.55; }
+.browser .page .ph { height: 150px; border-radius: 10px; background: repeating-linear-gradient(135deg, #eef1f5 0 10px, #e6eaef 10px 20px); display: grid; place-items: center; color: var(--tx-3); font-size: 12px; }
+.browser .page pre { background: #f4f6f8; border-radius: 8px; padding: 12px 14px; font: 12.5px/1.5 var(--mono); }
+.note { position: absolute; background: #fffbe6; border: 1px solid #ecd98b; border-radius: 8px; padding: 8px 10px; font-size: 11.5px; line-height: 1.4; box-shadow: var(--shadow-m); z-index: 20; width: 210px; color: #4a3d08; }
+</style>
+</head>
+<body>
+<!--@RUNTIME: 00:42-->
+<!--@EDITOR: {{code:traffic:cur=21}}-->
+<!--@CONSOLE: <div class="cbody"><span class="sys">MicroPython v1.24.1 on Raspberry Pi Pico W (simulated)</span>
+Button pressed: stopping traffic
+</div><div class="prompt"><b style="color:var(--run)">{{i:play:s12}}</b><span>Running main.py</span></div>-->
+<p class="frame-label" style="width:max(1180px, calc(100vw - 80px))"><b>40 · Half the screen</b> (Rev 21, N-13; the teacher: <i>"is it possible to proportionally resize the window, e.g split the screen one side for microlab and another for browser"</i>) — MicroLab snapped to <b>one half of the screen</b> (Windows: drag it to the left edge, or <span class="kbd">⊞ Win</span>+<span class="kbd">←</span>; Mac: hold the green button), the lesson page in a browser on the other half. <b>Drawn here at its real size: 960 pixels wide</b>, half a 1920 × 1080 screen (the school PCs). The window can now be made as narrow as <b>900 × 600</b> (it was 1280 × 720). <b>From 1280 wide up, nothing changes.</b> Below 1280, only the top bar and the console's tabs change, so that nothing is cut off: <b>the logo without the word MicroLab</b>; <b>Workspace, Python 3 and Learn as their icons</b>, each named when the mouse is on it (as <i>Learn</i> here); <b>the project's name and board on one line</b>, shortened with … when the name is long; Run, Stop and the board chip always whole. The console names <b>its open tab</b>; the others are icons, named on hover — Problems keeps its count. The circuit fits the narrower canvas (F-17); the parts open over it, as now. The Start page, Python 3 and Learn already fit this width</p>
+<div class="split">
+<div class="frame">
+  <div class="topbar narrow">
+    <div class="brand" title="About MicroLab">{{include:logo}}<b>Micro<span>Lab</span></b></div>
+    <div class="seg modes"><span class="on" title="Workspace">{{i:grid:s14}}</span><span title="Python 3">{{i:term:s14}}</span><span class="tipped">{{i:book:s14}}<span class="tip mode">Learn</span></span></div>
+    <div class="vsep"></div>
+    <div class="proj"><b>Traffic lights</b><span>· Raspberry Pi Pico W</span></div>
+    <button class="btn ghost sm icon" title="Project menu">{{i:chevd:s14}}</button>
+    <span class="spacer"></span>
+    <button class="btn ghost icon" title="Undo (Ctrl+Z)">{{i:undo}}</button><button class="btn ghost icon" title="Redo">{{i:redo}}</button>
+    <div class="vsep"></div>
+    {{include:run-running}}
+    <div class="vsep"></div>
+    <span class="boardchip none"><span class="dot"></span>No board</span>
+  </div>
+  <div class="ws">
+    <nav class="rail">
+      <span class="rb" title="Raspberry Pi Pico W — its pinout"><span class="pic">{{part:pico:bp}}</span>Board</span>
+      <span class="rb">{{i:grid:s20}}Parts</span>
+    </nav>
+    <div class="canvas"><div class="stage">{{scene:traffic:run}}</div>{{include:ctools}}</div>
+    <section class="side">
+      <div class="ftabs"><a class="on">{{i:file:s14}} main.py</a><span class="r"><button class="btn ghost sm icon" title="New file">{{i:plus:s14}}</button><button class="btn ghost sm icon">{{i:more:s14}}</button></span></div>
+      <div class="editor">{{EDITOR}}</div>
+      <div class="console">
+        <div class="chead narrow"><a class="on">{{i:term:s14}} <span class="lbl">Console</span></a><a title="Plotter">{{i:plot:s14}}<span class="lbl"> Plotter</span></a><a title="Problems">{{i:warn:s14}}<span class="lbl"> Problems</span> <span class="cnt">1</span></a><span class="spacer"></span><button class="btn ghost sm">Clear</button><button class="btn ghost sm icon" title="Hide the console">{{i:x:s14}}</button></div>
+        {{CONSOLE}}
+      </div>
+    </section>
+  </div>
+  <div class="statusbar"><span class="st" style="color:var(--run)"><span class="dot" style="background:var(--run)"></span>Running at real speed</span><span>Pico W + 7 parts · 9 wires</span><span class="r"><span>Zoom 100%</span></span></div>
+</div>
+<div class="browser">
+  <div class="bbar"><span class="dots"><i></i><i></i><i></i></span><span class="url">the class's lesson page</span></div>
+  <div class="page">
+    <h1>Lesson 6 · Traffic lights</h1>
+    <p>Wire a red, an amber and a green LED to GP15, GP14 and GP13, each through a 220 Ω resistor. Then make them change in the right order — red, red and amber, green, amber — and stop when the button is pressed.</p>
+    <div class="ph">the lesson's picture</div>
+    <pre>red.value(1)
+time.sleep(2)
+amber.value(1)</pre>
+    <p>Task 2: add a buzzer that beeps while the green light is on.</p>
+  </div>
+</div>
+</div>
+</body></html>
