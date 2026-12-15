@@ -1,4 +1,10 @@
 {
+  "1.3.0": [
+    "A micro:bit project's plain Python file can run with Python 3 on this computer: choose it in Run's ⌄ menu, and it's kept for that file",
+    "While it runs with Python 3, the micro:bit folds away to give the code the room",
+    "It uses your project's other files, input() is answered in the console, and >>> waits after it — turtle and tkinter work too",
+    "A file that uses the micro:bit runs on the micro:bit, and MicroLab says why if Python 3 meets one"
+  ],
   "1.2.0": [
     "Two micro:bits: add micro:bit 2 from the parts panel and give it its own program (microbit2.py); Run starts both, and what one sends by radio the other hears on the same channel and group",
     "Watch each message travel from one micro:bit to the other, and see in the Radio list who heard it, or why not",
