@@ -6,6 +6,8 @@ How MicroLab is built, **in what order**, and **how each part is proven to work*
 - System design (processes, engine, board layer, file format): [`02-architecture.md`](02-architecture.md)
 - UI prototype: [`../design/screens/index.html`](../design/screens/index.html)
 
+*Revision 21 (2026-12-16): **M16 Half the screen, and Recent** (requirements Rev 21, F-128, N-13, Q48–Q49), the teacher's two fixes after 1.3.0: a project taken off the Recent list, or the whole list cleared — the list only; MicroLab's window from 900 × 600, to sit beside a browser on half a 1920 × 1080 screen. Design 40, 41, 41b approved the same day.*
+
 *Revision 20 (2026-12-15): **v1.3.0** — M15 released. The teacher tried it on a Mac (*"all seemed to be good"*) and asked that the micro:bit fold away for a file that runs with Python 3, since it isn't used — built the same day. The Windows lesson of the gate was left as it is (the teacher: *"just leave it like this"*); CI green on Windows and both Macs.*
 
 *Revision 19 (2026-12-09): **M15 Run with Python 3 in a micro:bit project** (requirements Rev 20, F-127), the teacher's request: a `.py` file of a micro:bit project can run with MicroLab's Python 3; design 39, 39b, 39c; the teacher's answers — micro:bit projects only (Q43), chosen once per file (Q44), a file it writes not kept (Q45), the Python 3 screen's libraries (Q46), allowed in exams (Q47). Its version number is chosen when it is built.*
@@ -238,6 +240,7 @@ M9 Errors, faults & multimeter ─► M10 Real boards ─► M12 Python 3 (Rev 1
 | M11 | Hardening & v1.0 | N-05, N-06, N-09, N-11, installers (Q11), classroom trial | M | 1.5 |
 | M13 | *(Rev 14)* Teacher mode & exams — after v1.0.0 | F-110–F-124, Q24–Q39, R13–R19 (screens 35–36d); the request route in the codingspace site *(optional, Rev 15)* | M | 2 |
 | M15 | *(Rev 19)* Run with Python 3 in a micro:bit project | F-127, Q43–Q47 (screens 39–39c) | M | 1 |
+| M16 | *(Rev 21)* Half the screen, and Recent | F-128, N-13, Q48–Q49 (screens 40, 41, 41b) | S | 0.5 |
 
 \* *Very rough, for one maintainer working part-time: about 27 weeks in all. Re-estimate after M2.*
 *The learning content (M6–M8) is the largest piece of work (R4); it can be drafted alongside M3–M5.*
@@ -706,6 +709,25 @@ connection problem says how to fix it.
 - The teacher: a mixed lesson in one micro:bit project — a plain quiz with Python 3 (and a turtle drawing), then `main.py` on the simulated micro:bit — on Windows and on a Mac.
 - `dev` merged into `main`, tagged (the number asked first).
 
+### M16 — Half the screen, and Recent *(Rev 21, the teacher's request)*
+
+**Goal:** a project can be taken off the Start page's Recent list, or the list cleared, without touching any project's files (F-128, Q48); and MicroLab works in a window as narrow as 900 × 600 — half a 1920 × 1080 screen beside a browser — with nothing cut off (N-13, Q49; screens 40, 41, 41b; architecture §2.14).
+
+**Build order**
+0. **Design** — screens 40, 41, 41b; the teacher's answers 2026-12-16: off the list only, half a 1920 × 1080 screen. ✅ Approved 2026-12-16 (*"approve"*).
+1. **Recent** (41, 41b): `Recent.clear()`; `project:clear-recent`; an × on every row (*Take … off the list*), shown on hover and focus, always for one no longer there; *Clear list* with its question beside it (Esc, Cancel, a click elsewhere leave it); the empty card after.
+2. **Half the screen** (40): the window's minimum 900 × 600; below 1280 wide the top bar's narrow form (the logo alone, the modes as icons with their names on hover, the project on one line with …) and the console's tabs (the open one named); every screen swept at the smallest size.
+3. **What's new and the README.**
+
+**Tests first**
+- unit: `Recent.clear()` empties the list, kept in the settings; `forget` of one still there.
+- component: the × on each row takes that one off (`forget` with its path) and leaves the others; *Clear list* asks, Cancel and Esc keep the list, *Clear list* empties it and the card says the projects will show here; no *Clear list* with an empty list.
+- E2E (hidden window): the window's minimum is 900 × 600 or less; at its smallest, and at 960, the top bar's Run, Stop and the board chip are inside the window and the project's name is on one line; the screen sweep (`screens.spec.ts`) at the smallest size too; Recent in the real app — one taken off, then cleared, still gone after a restart.
+
+**Exit gate**
+- The teacher: MicroLab snapped to half the screen beside a browser, on Windows (a 1920 × 1080 school PC) and on a Mac; a project taken off Recent, the list cleared.
+- `dev` merged into `main`, tagged (the number asked first).
+
 ## 7. Requirement → milestone map
 
 | Requirement | Engine / headless | UI |
@@ -734,6 +756,7 @@ connection problem says how to fix it.
 | F-90–F-97 Python 3 *(Rev 10)* | M12 (runner) | M12 |
 | F-110–F-117 exam mode, F-118–F-124 teacher mode *(Rev 15–17)* | M13 (trust, session, runner) | M13 |
 | F-127 Run with Python 3 in a micro:bit project *(Rev 19)* | M15 (board check, the copy) | M15 |
+| F-128 take a project off Recent *(Rev 21)* | M16 | M16 |
 | F-50 Send to board, F-51 console, F-53 Board files | M10 | M10 |
 | F-52 install MicroPython (micro:bit, Pico) | M10 | M10 |
 | F-54 library pack | M6, M7 | M5 (Add library) |
@@ -748,7 +771,7 @@ connection problem says how to fix it.
 | N-09 old files open | M4 (format 1) | M11 |
 | N-10 parts are data | M1, M6 | — |
 | N-12 board found in 2 s | M10 | M10 |
-| N-13 fills the window, N-14 our own controls | — | M4 (kit, shell), every UI milestone (DoD), M11 |
+| N-13 fills the window, N-14 our own controls | — | M4 (kit, shell), every UI milestone (DoD), M11; *(Rev 21)* from 900 × 600, M16 |
 | F-19, F-3A, F-43, F-61, F-70, F-80–F-82 | later phases | |
 
 ## 8. Progress tracker
@@ -779,3 +802,4 @@ connection problem says how to fix it.
 | M13 Teacher mode & exams *(Rev 14)* | 📝 Planned — after `v1.0.0` (Q28); step 2b (Resend, the form) optional, whenever the teacher sets it up (Rev 15); the design (screens 35–36d) approved 2026-11-10 ([acceptance](acceptance/M13.md)) | | |
 | M14 Two micro:bits by radio *(Rev 17)* | ✅ Gate passed 2026-12-09 (the teacher) — all seven slices (the radio between two runs, micro:bit 2 in the project, two runs, the canvas, the card and the waves, Send to board, nobody to hear it); the design (screens 38, 38b, 38c) approved 2026-11-18; released with three fixes (Rev 18: double-click a `.mlab`, Show the project in Finder / Explorer, no ligatures) ([acceptance](acceptance/M14.md)) | 2026-12-09 | `v1.2.0` |
 | M15 Run with Python 3 in a micro:bit project *(Rev 19)* | ✅ Released 2026-12-15 — the design (screens 39, 39b, 39c) approved 2026-12-09 with the teacher's answers (Q43–Q47); all six slices built on `dev` 2026-12-09; the teacher's try on a Mac 2026-12-15, with the micro:bit folding away for a Python 3 file; the Windows lesson left as it is (the teacher's call) ([acceptance](acceptance/M15.md)) | 2026-12-15 | `v1.3.0` |
+| M16 Half the screen, and Recent *(Rev 21)* | 🔨 Building — the design (screens 40, 41, 41b) approved 2026-12-16 with the teacher's answers (Q48, Q49) ([acceptance](acceptance/M16.md)) | | |
