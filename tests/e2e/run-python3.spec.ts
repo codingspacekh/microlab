@@ -47,7 +47,9 @@ test('M15 a micro:bit project\'s quiz.py runs with Python 3 — its helper impor
 
   const shell = win.getByRole('log', { name: 'Shell · Python 3' });
   await expect(shell).toContainText("running quiz.py in a copy of the project's files");
-  await expect(win.getByRole('note', { name: 'Python 3 is running' })).toBeVisible();
+  // the teacher's try (2026-12-15): the micro:bit isn't used, so it folds away and the code takes the width
+  await expect(win.getByRole('region', { name: 'Circuit' })).toHaveCount(0);
+  await expect(win.getByRole('button', { name: 'The board', exact: true })).toHaveAttribute('aria-pressed', 'false');
   const prompt = win.getByRole('textbox', { name: /Type for quiz\.py/ });
   await expect(win.locator('.sideconsole .prompt')).toContainText('Your name?', { timeout: 15_000 });
   await prompt.fill('sokha');
@@ -61,6 +63,7 @@ test('M15 a micro:bit project\'s quiz.py runs with Python 3 — its helper impor
 
   // main.py on the micro:bit: Python 3's >>> ends, the board's console is back, the heart shows
   await win.getByRole('tab', { name: /main\.py/ }).click();
+  await expect(win.getByRole('region', { name: 'Circuit' })).toBeVisible();   // back for the micro:bit's file
   await win.getByRole('button', { name: /^Run main\.py$/ }).click();
   await expect(win.getByRole('log', { name: 'Console' })).toContainText('running main.py', { timeout: 10_000 });
   await expect(win.locator('[data-display="0909099999999990999000900"]')).toHaveCount(1, { timeout: 5000 });

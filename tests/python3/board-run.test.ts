@@ -11,9 +11,10 @@ const python = findPython();
 const sessions: PythonSession[] = [];
 let temp: string;
 beforeEach(() => { temp = mkdtempSync(join(tmpdir(), 'microlab-boardrun-')); });
-afterEach(() => {
-  for (const s of sessions.splice(0)) s.kill();
-  rmSync(temp, { recursive: true, force: true });
+afterEach(async () => {
+  // a session waits at >>> in the folder: Windows keeps a process's folder locked until the process is gone
+  await Promise.all(sessions.splice(0).map((s) => s.stop()));
+  rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 async function runCopy(files: Record<string, string>, entry: string, answers: string[] = []) {
@@ -33,7 +34,7 @@ async function runCopy(files: Record<string, string>, entry: string, answers: st
   });
   s.run({ code: files[entry]!, file: entry, cwd: folder });
   const ended = await s.ended();
-  return { out, err, ended, error, folder };
+  return { out, err, ended, error, folder, session: s };
 }
 
 describe('M15.2 a micro:bit project\'s file run with Python 3', () => {
@@ -51,6 +52,7 @@ describe('M15.2 a micro:bit project\'s file run with Python 3', () => {
     const r = await runCopy({ 'quiz.py': 'open("scores.txt", "w").write("Sokha 2")\nprint(open("scores.txt").read())\n' }, 'quiz.py');
     expect(r.out).toContain('Sokha 2');
     expect(existsSync(join(r.folder, 'scores.txt'))).toBe(true);
+    await r.session.stop();   // as the app does: the folder goes when the process has exited (on Windows it's locked till then)
     await removeRunFolder(r.folder);
     expect(existsSync(r.folder)).toBe(false);
   });
