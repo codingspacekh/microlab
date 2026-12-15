@@ -135,6 +135,8 @@ test('M11: the window\'s pages load whole under its security policy — no font,
   const win = await app.firstWindow();
   const refused: string[] = [];
   win.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Loading the (font|script|stylesheet)/.test(m.text())) refused.push(m.text().slice(0, 160)); });
+  // the first page loaded before it is reloaded: a reload during it finds no page (Intel Mac CI)
+  await win.waitForLoadState('load');
   await win.reload();
   await expect(win.getByRole('heading', { name: 'Start something new' })).toBeVisible();
   await win.evaluate(() => document.fonts.ready);
