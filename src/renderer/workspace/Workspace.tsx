@@ -150,12 +150,25 @@ export function Workspace({
   conRef.current = con;
   // the board's side (the teacher, 2026-11-09): folded away for code alone — its button, Ctrl+B / ⌘B; a run, or the
   // check before one, brings it back so the board is seen (the choice stays for next time)
-  const board = useBoardPanel(api);
+  const kept = useBoardPanel(api);
+  useEffect(() => {
+    if (running || check?.open) kept.show();
+  }, [running, check?.open, kept]);
+  // M15 gate (the teacher, 2026-12-15): a file that runs with Python 3 never uses the micro:bit — the board folds away
+  // while Run names it, and comes back for a micro:bit file or run; its button brings it back for that file, for now
+  const [peek, setPeek] = useState<string | null>(null);
+  useEffect(() => setPeek(null), [runFile]);
+  const python3Fold = runsWithPython3(doc, runFile) && !running && !check?.open && peek !== runFile;
+  const board = {
+    shown: kept.shown && !python3Fold,
+    choose: (next: boolean) => {
+      if (!runsWithPython3(doc, runFile)) { kept.choose(next); return; }
+      if (next && !kept.shown) kept.choose(true);
+      setPeek(next ? runFile : null);
+    },
+  };
   const boardRef = useRef(board);
   boardRef.current = board;
-  useEffect(() => {
-    if (running || check?.open) board.show();
-  }, [running, check?.open, board]);
   const sideRef = useRef<HTMLElement>(null);
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {

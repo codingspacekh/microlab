@@ -130,6 +130,7 @@ describe('M15.4 the shell in the Console, and one run at a time (screen 39b)', (
     fireEvent.click(runButton('quiz.py'));
     const shell = await screen.findByRole('log', { name: 'Shell · Python 3' });
     expect(shell).toHaveTextContent("running quiz.py in a copy of the project's files: a file it writes isn't kept");
+    fireEvent.click(screen.getByRole('button', { name: 'The board' }));   // folded away for quiz.py: brought back
     expect(screen.getByRole('note', { name: 'Python 3 is running' })).toHaveTextContent(/Python 3 is running quiz\.py, on this computer.*The micro:bit isn't running/);
     act(() => api.emitBoardPy({ out: 'Your name? ' }));
     act(() => api.emitBoardPy({ input: true }));
@@ -197,6 +198,66 @@ describe('M15.4 the shell in the Console, and one run at a time (screen 39b)', (
     expect(runs).toHaveLength(0);
     fireEvent.keyDown(window, { key: 'F5', shiftKey: true });
     expect(api.python3.board.stop).toHaveBeenCalled();
+  });
+});
+
+describe('M15 gate (the teacher, 2026-12-15): the micro:bit folds away for a file that runs with Python 3', () => {
+  const circuit = () => screen.queryByRole('region', { name: 'Circuit' });
+  const boardButton = () => screen.getByRole('button', { name: 'The board' });
+
+  it('set to Python 3, the board folds away and the code takes the width; main.py brings it back', async () => {
+    await setup();
+    open('quiz.py');
+    expect(circuit()).toBeInTheDocument();
+    choosePython3();
+    expect(circuit()).toBeNull();
+    expect(boardButton()).toHaveAttribute('aria-pressed', 'false');
+    open('main.py');
+    expect(circuit()).toBeInTheDocument();
+    open('quiz.py');
+    expect(circuit()).toBeNull();
+  });
+
+  it('its run keeps it folded; a micro:bit run after brings it back', async () => {
+    const { api, runs } = await setup();
+    open('quiz.py');
+    choosePython3();
+    fireEvent.click(runButton('quiz.py'));
+    await screen.findByRole('log', { name: 'Shell · Python 3' });
+    expect(circuit()).toBeNull();
+    act(() => api.emitBoardPy({ ended: 'done' }));
+    act(() => api.emitBoardPy({ prompt: '>>> ' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More ways to run' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Run main\.py/ }));
+    expect(runs.map((r) => r.entry)).toEqual(['main.py']);
+    expect(circuit()).toBeInTheDocument();
+  });
+
+  it('its button brings it back for that file for now — not the choice kept for next time; back to MicroPython shows it', async () => {
+    const { api } = await setup();
+    open('quiz.py');
+    choosePython3();
+    fireEvent.click(boardButton());
+    expect(circuit()).toBeInTheDocument();
+    expect(boardButton()).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(boardButton());
+    expect(circuit()).toBeNull();
+    expect(api.settings.set).not.toHaveBeenCalledWith('boardPanel', expect.anything());
+    openMenu();
+    fireEvent.click(radio(/^MicroPython · on the micro:bit/));
+    expect(circuit()).toBeInTheDocument();
+  });
+
+  it('folded by the student\'s own choice: still folded for main.py, as before', async () => {
+    await setup();
+    fireEvent.click(boardButton());
+    expect(circuit()).toBeNull();
+    open('quiz.py');
+    choosePython3();
+    fireEvent.click(boardButton());   // shown for quiz.py now…
+    expect(circuit()).toBeInTheDocument();
+    open('main.py');                  // …and main.py, the choice turned back on
+    expect(circuit()).toBeInTheDocument();
   });
 });
 
